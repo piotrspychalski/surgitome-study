@@ -763,9 +763,9 @@ html.stov body{ overflow:hidden; }
 <script>
 /*APP*/
 </script>
-<!-- Statystyki odwiedzin: GoatCounter (bez ciasteczek i danych osobowych), tylko na GitHub Pages; ?ref=qr itp. oznacza źródło wejścia -->
+<!-- Statystyki odwiedzin: GoatCounter (bez ciasteczek i danych osobowych), tylko na stronie publicznej (piotrspychalski.pl, GitHub Pages); ?ref=qr itp. oznacza źródło wejścia -->
 <script>
-if (/\.github\.io$/.test(location.hostname)) {
+if (/(^|\.)piotrspychalski\.pl$|\.github\.io$/.test(location.hostname)) {
   window.goatcounter = { path: function (p) { return p.replace(/\?.*$/, ''); } }; // SURGITOME-STUDY: ścieżka bez parametrów adresu
   var gc = document.createElement('script');
   gc.async = true; gc.src = 'https://gc.zgo.at/count.js';
