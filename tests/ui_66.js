@@ -14,7 +14,9 @@ function boot(pre){ const dom=new JSDOM(html,{runScripts:'outside-only',pretendT
   w.localStorage.setItem('surgitome-intro','1'); w.localStorage.setItem('surgitome-tour','1'); w.localStorage.setItem('surgitome-dostep','lap');
   w.matchMedia=q=>({matches:false,addEventListener(){}});
   w.HTMLCanvasElement.prototype.getContext=function(){return new Proxy({},{get(_,k){ if(k==='createImageData') return (a,b)=>({data:new Uint8ClampedArray(a*b*4)}); if(k==='measureText') return ()=>({width:10}); return ()=>null; }, set(){return true}})};
-  w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); if(pre) pre(w.ANAT); w.eval(sc[1]); return w; }
+  w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); if(pre) pre(w.ANAT); w.eval(sc[1]);
+  { const ov=w.document.getElementById('stOv'); if (ov) ov.hidden=true; } // SURGITOME-STUDY: bez ekranu kodu ankiety (zasłania atlas i przejmuje klawisze)
+  return w; }
 async function search(w, txt){ const q=w.document.getElementById('q'); q.value=txt; q.dispatchEvent(new w.Event('input')); const first=w.document.querySelector('#qres .qitem b'); const lbl=first?first.textContent:''; q.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter'})); await sleep(450); return lbl; }
 // wybór pozycji listy po nazwie (np. „Kolektomia” — „kolektomia” trafia też w „Hemikolektomia prawa”)
 async function pickItem(w, txt, label){ const q=w.document.getElementById('q'); q.value=txt; q.dispatchEvent(new w.Event('input'));

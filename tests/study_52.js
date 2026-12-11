@@ -12,16 +12,20 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   ok(h2(b)==='Participant information','start EN: '+h2(b));
   D.querySelector('#stOv .stlang').click(); await sleep(30);
   ok(h2(b)==='Informacja dla uczestnika'&&w.__sgStudy.state().lang==='pl'&&D.documentElement.lang==='pl','przełączenie na PL: '+h2(b));
-  ok(D.querySelector('#stOv').textContent.includes('[numer i data do uzupełnienia]'),'PL: brak miejsca na opinię komisji');
+  ok(!/Komisj|bioetyczn|do uzupełnienia/.test(D.querySelector('#stOv').textContent),'PL: linia o komisji bioetycznej (usunięta do czasu opinii)');
   ok(D.querySelector('#stOv .stlang').textContent==='English','przycisk języka po polsku');
   await toAtlas(b,{country:'DE',role:'surgeon',field:'other',years:'>=20',res:'>=100',used:'yes'}).catch(e=>fails.push('toAtlas: '+e));
   // „inna” dziedzina bez opisu blokuje przejście
   ok(w.__sgStudy.state().phase==='demo'&&$('stDemoErr').textContent==='Odpowiedz na wszystkie pytania.','„Inna” bez opisu przepuszcza: '+w.__sgStudy.state().phase);
   ok(/wybierz chirurgię ogólną/.test($('stFieldHint').textContent)&&!$('stFieldHint').closest('.stq').hidden,'PL: brak podpowiedzi przy dziedzinie');
   ok(/bez wąskiego profilu/.test(D.querySelector('input[name=stField][value=general]').parentNode.textContent)&&D.querySelector('input[name=stField][value=other]').parentNode.textContent==='Inna dziedzina','PL: etykiety dziedziny');
-  $('stFieldOther').value='chirurgia endokrynna'; $('stFieldOther').dispatchEvent(new w.Event('input'));
+  // od v1.2.0: dziedziny endokrynna, piersi, przepukliny (decyzja autora 2026-12-11); „Inna” — np. chirurgia naczyniowa
+  ok([...D.querySelectorAll('input[name=stField]')].map(x=>x.value).join(',')==='colorectal,upper,hpb,endocrine,breast,hernia,general,other','PL: lista dziedzin: '+[...D.querySelectorAll('input[name=stField]')].map(x=>x.value));
+  ok(D.querySelector('input[name=stField][value=hernia]').parentNode.textContent==='Chirurgia przepuklin i ściany jamy brzusznej','PL: etykieta herniologii');
+  ok(/spośród rodzajów pokazanych w atlasie/.test($('stRes').closest('.stq').textContent),'PL: pytanie o liczbę operacji');
+  $('stFieldOther').value='chirurgia naczyniowa'; $('stFieldOther').dispatchEvent(new w.Event('input'));
   $('stDemoNext').click(); await sleep(30); ok(h2(b)==='Które pozycje chcesz ocenić?','wybór pozycji PL: '+h2(b));
-  ok($('stSelCount').textContent==='Zaznaczone: 0 / 31','licznik wyboru: '+$('stSelCount').textContent);
+  ok($('stSelCount').textContent==='Zaznaczone: 0 / 45','licznik wyboru: '+$('stSelCount').textContent);
   $('stSelAll').click(); $('stSelNext').click(); await sleep(30); ok(h2(b)==='Jak oceniać','instrukcja PL: '+h2(b));
   ok(D.querySelectorAll('#stOv .stlist li').length===5,'instrukcja: punktów '+D.querySelectorAll('#stOv .stlist li').length);
   $('stHowGo').click(); await sleep(600);
@@ -32,10 +36,10 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   $('tourNext').click(); await sleep(50); ok($('tour').hidden,'„Gotowe” nie zamyka samouczka');
   // panel oceny jako arkusz
   ok(D.documentElement.classList.contains('study')&&!$('stBar').hidden,'pasek badania');
-  ok($('stRateBtn').textContent==='Oceń'&&$('stFinBtn').textContent==='Zakończ'&&$('stFinBtn').getAttribute('aria-label')==='Zakończ ankietę'&&$('stProgTxt').textContent==='0 / 31'&&$('stProg').getAttribute('aria-label')==='Ocenione: 0 / 31'&&$('stHelpBtn').getAttribute('aria-label')==='Instrukcja','pasek PL (telefon): '+$('stRateBtn').textContent+' | '+$('stFinBtn').textContent+' | '+$('stProgTxt').textContent);
+  ok($('stRateBtn').textContent==='Oceń'&&$('stFinBtn').textContent==='Zakończ'&&$('stFinBtn').getAttribute('aria-label')==='Zakończ ankietę'&&$('stProgTxt').textContent==='0 / 45'&&$('stProg').getAttribute('aria-label')==='Ocenione: 0 / 45'&&$('stHelpBtn').getAttribute('aria-label')==='Instrukcja','pasek PL (telefon): '+$('stRateBtn').textContent+' | '+$('stFinBtn').textContent+' | '+$('stProgTxt').textContent);
   ok(!$('stRate').classList.contains('open'),'arkusz otwarty od razu');
   $('stRateBtn').click(); ok($('stRate').classList.contains('open')&&$('stRateBtn').getAttribute('aria-expanded')==='true','„Oceń” nie otwiera arkusza');
-  ok($('stRNum').textContent==='Pozycja 1 z 31'&&$('stRName').textContent==='Esofagektomia'&&$('stRQ').textContent==='Trójwymiarowe przedstawienie anatomii pooperacyjnej jest trafne','panel PL: '+$('stRNum').textContent+' | '+$('stRQ').textContent);
+  ok($('stRNum').textContent==='Pozycja 1 z 45'&&$('stRName').textContent==='Esofagektomia'&&$('stRQ').textContent==='Trójwymiarowe przedstawienie anatomii pooperacyjnej jest trafne','panel PL: '+$('stRNum').textContent+' | '+$('stRQ').textContent);
   ok(/ma 7 wariantów/.test($('stRVar').textContent)&&$('stRL4').textContent==='bardzo trafne'&&$('stRNAL').textContent==='Poza moją dziedziną / nie potrafię ocenić','teksty skali PL: '+$('stRVar').textContent);
   $('stR2').click(); await sleep(30); ok(/Zapisano/.test($('stRSaved').textContent),'brak „Zapisano”');
   $('stRClose').click(); ok(!$('stRate').classList.contains('open'),'„Zamknij” nie zamyka arkusza');
@@ -45,10 +49,10 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   ok(chip&&chip.querySelector('.stck'),'brak ✓ w menu telefonu'); $('mMenuClose').click();
   // następna pozycja z arkusza zamyka arkusz; liczba wariantów w dopełniaczu (4 warianty)
   $('stRateBtn').click(); $('stRNext').click(); await sleep(500);
-  ok(!$('stRate').classList.contains('open')&&$('stRNum').textContent==='Pozycja 2 z 31'&&/ma 4 warianty/.test($('stRVar').textContent),'następna pozycja: '+$('stRNum').textContent+' | '+$('stRVar').textContent);
+  ok(!$('stRate').classList.contains('open')&&$('stRNum').textContent==='Pozycja 2 z 45'&&/ma 5 wariantów \(dolny pasek\)/.test($('stRVar').textContent),'następna pozycja: '+$('stRNum').textContent+' | '+$('stRVar').textContent);
   // przełącznik języka w atlasie (fLang) zmienia ankietę
   $('fLang').click(); await sleep(30);
-  ok(w.__sgStudy.state().lang==='en'&&$('stRNum').textContent==='Item 2 of 31'&&$('stRateBtn').textContent==='Rate','fLang → EN: '+$('stRNum').textContent);
+  ok(w.__sgStudy.state().lang==='en'&&$('stRNum').textContent==='Item 2 of 45'&&$('stRateBtn').textContent==='Rate','fLang → EN: '+$('stRNum').textContent);
   $('fLang').click(); await sleep(30); ok(w.__sgStudy.state().lang==='pl','fLang → PL');
   // pytania końcowe po polsku; SUS w oryginale angielskim z polską notą
   $('stFinBtn').click(); await sleep(30); ok(h2(b)==='Zakończyć ankietę?','potwierdzenie PL: '+h2(b)); $('stFinGo').click(); await sleep(30);
@@ -66,7 +70,7 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   const p=b.fetches.length&&JSON.parse(b.fetches[0].body.data);
   ok(p&&p.lang==='pl'&&p.susLang==='en'&&p.susHelp==='pl-own'&&p.susScore===80,'payload: język / SUS '+(p&&p.susScore));
   ok(p&&p.device.type==='phone'&&p.device.layout==='mobile'&&p.device.screen==='390x844','urządzenie: '+JSON.stringify(p&&p.device));
-  ok(p&&p.demographics.field==='other'&&p.demographics.fieldOther==='chirurgia endokrynna'&&p.demographics.yearsSinceSpec==='>=20'&&p.demographics.residentYear===null&&p.demographics.country==='DE'&&p.demographics.countryChoice==='other'&&p.demographics.role==='surgeon','metryczka: '+JSON.stringify(p&&p.demographics));
+  ok(p&&p.demographics.field==='other'&&p.demographics.fieldOther==='chirurgia naczyniowa'&&p.demographics.yearsSinceSpec==='>=20'&&p.demographics.residentYear===null&&p.demographics.country==='DE'&&p.demographics.countryChoice==='other'&&p.demographics.role==='surgeon','metryczka: '+JSON.stringify(p&&p.demographics));
   ok(h2(b)==='Dziękuję!','podziękowanie PL: '+h2(b));
   allErrs.push(...b.errs);
   console.log('telefon, PL, arkusz oceny, menu, samouczek, SUS, payload: sprawdzone');

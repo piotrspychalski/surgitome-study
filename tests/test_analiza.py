@@ -1,6 +1,7 @@
 # SURGITOME-STUDY — (c) 2026 Piotr Spychalski, MD, PhD, Medical University of Gdańsk · piotr.spychalski@gumed.edu.pl · ORCID 0000-0001-7111-4660 · MIT License
 # Test analizy (tools/analiza_ankiety.py) na przykładzie policzonym ręcznie; pliki: eksport CSV z Web3Forms, .json, .eml (tekst i HTML z encjami), .mbox;
-# schemat 1 (bez ról i wyboru pozycji) i 2.
+# schemat 1 (bez ról i wyboru pozycji) i 2 — wersja atlasu v1.1.0 (pilotaż, --wersja v1.1.0); osobno (TestWersje) schemat 3 = v1.2.0,
+# rozdzielenie wersji i zgodność listy pozycji z ankietą (ST_IDS w src/app/12-badanie.js).
 #
 # Uczestnicy (grupa CVI domyślnie: chirurdzy — specjaliści i rezydenci):
 #   AAAAAA chirurg, kolorektalna, wszystkie pozycje (schemat 2)  — esoph 4, dg 4, tg 1;            SUS [5,1]×5 = 100
@@ -29,7 +30,7 @@ import csv, email.message, email.policy, hashlib, io, json, mailbox, os, shutil,
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 import analiza_ankiety as AN
 
-IDS = [i[0] for i in AN.ITEMS]
+IDS = [i[0] for i in AN.ITEMS_V110]
 
 
 def write(path, text, mode='w'):
@@ -123,7 +124,7 @@ class TestAnaliza(unittest.TestCase):
         write(cls.codes, 'kod,osoba,link\nAAAAAA,Ekspert 1,x\nBBBBBB,Ekspert 2,x\nCCCCCC,Ekspert 3,x\nDDDDDD,,x\nEEEEEE,Pacjent 1,x\nFFFFFF,Lekarz 1,x\n')
         cls.out = os.path.join(cls.dir, 'wyniki')
         cls.src = d
-        cls.res, cls.meta = AN.main([d, '--out', cls.out, '--kody', cls.kody, '--codes', cls.codes])
+        cls.res, cls.meta = AN.main([d, '--wersja', 'v1.1.0', '--out', cls.out, '--kody', cls.kody, '--codes', cls.codes])
         cls.items = {r['id']: r for r in cls.res['items']}
 
     @classmethod
@@ -183,10 +184,10 @@ class TestAnaliza(unittest.TestCase):
         self.assertEqual((self.res['roles']['physician']['esoph']['N'], self.res['roles']['physician']['esoph']['icvi']), (1, 1.0))
         r = self.res['roles']['surgeon']['esoph']                     # rola „chirurg” (opisowo, każdy dostęp): A 4, B 3, otwarty 1 → 2/3
         self.assertEqual(r['N'], 3); self.assertAlmostEqual(r['icvi'], 0.6667, places=4)
-        res, _ = AN.main([self.src, '--out', self.out + '-wszyscy', '--kody', self.kody, '--codes', self.codes, '--grupa-cvi', 'wszyscy'])
+        res, _ = AN.main([self.src, '--wersja', 'v1.1.0', '--out', self.out + '-wszyscy', '--kody', self.kody, '--codes', self.codes, '--grupa-cvi', 'wszyscy'])
         e = [r for r in res['items'] if r['id'] == 'esoph'][0]
         self.assertEqual((e['oceniajacych_N'], e['ocen_3_4'], e['I_CVI'], res['n_group']), (4, 3, 0.75, 5))   # bez otwartego (dostęp: zaproszeni)
-        res, _ = AN.main([self.src, '--out', self.out + '-otwarci', '--kody', self.kody, '--codes', self.codes, '--cvi-dostep', 'wszyscy'])
+        res, _ = AN.main([self.src, '--wersja', 'v1.1.0', '--out', self.out + '-otwarci', '--kody', self.kody, '--codes', self.codes, '--cvi-dostep', 'wszyscy'])
         e = [r for r in res['items'] if r['id'] == 'esoph'][0]
         self.assertEqual((e['oceniajacych_N'], e['ocen_3_4'], e['I_CVI'], res['n_group']), (4, 2, 0.5, 5))
 
@@ -199,7 +200,7 @@ class TestAnaliza(unittest.TestCase):
 
     def test_pomin(self):
         # --pomin bez względu na wielkość liter — także kody otwarte E-… (małe litery w części szesnastkowej)
-        res, meta = AN.main([self.src, '--out', self.out + '-pomin', '--kody', self.kody, '--codes', self.codes, '--pomin', 'aaaaaa, E-0123456789AB'])
+        res, meta = AN.main([self.src, '--wersja', 'v1.1.0', '--out', self.out + '-pomin', '--kody', self.kody, '--codes', self.codes, '--pomin', 'aaaaaa, E-0123456789AB'])
         self.assertEqual(meta['skipped'], {'AAAAAA', 'E-0123456789ab'})
         self.assertEqual((len(res['participants']), res['n_open_surgeons']), (5, 0))
         self.assertIn('Wykluczone na życzenie (--pomin): AAAAAA, E-0123456789ab.', read(os.path.join(self.out + '-pomin', 'raport.md')))
@@ -248,6 +249,63 @@ class TestAnaliza(unittest.TestCase):
         self.assertIn('S-CVI/Ave = 0.556, S-CVI/UA = 0.333', rap)
         self.assertIn('ZZZZZZ', rap)
         self.assertNotIn('153.19.102.13', rap + read(os.path.join(self.out, 'uczestnicy.csv')))
+
+
+class TestWersje(unittest.TestCase):
+    """Schemat 3 (atlas v1.2.0, 45 pozycji) i odpowiedzi z v1.1.0 w tym samym folderze: analizowane osobno, nie łączone."""
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp(prefix='surgitome-study-v12-'); d = os.path.join(cls.dir, 'odpowiedzi'); os.makedirs(d)
+        ids = [i[0] for i in AN.ITEMS_V120]
+        def p3(code, ratings, sel, sub):
+            items = [{'n': n, 'id': i, 'kind': 'module' if i in AN.MODULES else 'operation', 'selected': i in sel, 'rating': ratings.get(i) if i in sel else None,
+                      'na': False, 'comment': '', 'ms': 30000 if i in ratings else 0, 'variants': 5, 'variantsSeen': 5 if i in ratings else 0,
+                      'ratedAt': sub if i in ratings else None} for n, i in enumerate(ids, 1)]
+            return {'study': 'SURGITOME-STUDY', 'schema': 3, 'code': code, 'access': 'invited', 'version': {'base': 'v1.2.0', 'sha': 'b' * 40}, 'lang': 'pl',
+                    'consent': {'at': sub, 'info': '2026-12-11-1'}, 'started': sub, 'submitted': sub, 'submission': 1, 'activeMs': 900000,
+                    'demographics': {'role': 'surgeon', 'field': 'hpb', 'yearsSinceSpec': '10-19', 'resectionsPerYear': '50-99', 'country': 'PL', 'usedBefore': True},
+                    'selected': sel, 'rated': len(ratings), 'total': len(sel), 'finishedEarly': False, 'items': items, 'ratingMeasure': 'accuracy',
+                    'sus': [4, 2] * 5, 'susScore': 75.0, 'susLang': 'en', 'usefulnessSet': 'surgeon', 'usefulness': {'teaching': 5, 'patients': 5, 'imaging': 4, 'recommend': 5},
+                    'open': {'missing': '', 'incorrect': ''}}
+        write(os.path.join(d, 'H.json'), json.dumps(p3('HHHHHH', {'ktx': 4, 'thyr': 3, 'dg': 2}, ['ktx', 'thyr', 'dg'], '2026-12-20T10:00:00.000Z')))
+        write(os.path.join(d, 'K.json'), json.dumps(p3('KKKKKK', {'ktx': 4, 'dg': 4}, ['ktx', 'dg', 'lich'], '2026-12-21T10:00:00.000Z')))
+        old = payload('HHHHHH', '2026-11-02T10:00:00.000Z', {'esoph': 4, 'dg': 1}, {'role': 'surgeon', 'field': 'hpb'}, [3] * 10)   # pilotaż v1.1.0, ten sam kod
+        write(os.path.join(d, 'H_pilot.json'), json.dumps(old))
+        cls.out = os.path.join(cls.dir, 'wyniki'); cls.src = d
+        cls.res, cls.meta = AN.main([d, '--out', cls.out, '--bez-weryfikacji'])
+        cls.items = {r['id']: r for r in cls.res['items']}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir)
+        AN.use_base(AN.CURRENT_BASE)
+
+    def test_lista_jak_w_ankiecie(self):
+        src = read(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'app', '12-badanie.js'))
+        import re
+        st = re.findall(r"'([a-z0-9-]+)'", re.search(r'var ST_IDS = \[(.*?)\];', src, re.S).group(1))
+        self.assertEqual(st, [i[0] for i in AN.ITEMS_V120])
+        self.assertEqual(len(AN.ITEMS_V110), 31)
+        self.assertIn("STUDY_BASE = '" + AN.CURRENT_BASE + "'", src)
+
+    def test_rozdzielenie_wersji(self):
+        self.assertEqual(len(self.res['items']), 45)
+        self.assertEqual(len(self.res['participants']), 2)                  # pilotaż v1.1.0 tego samego kodu nie zastępuje ani nie dołącza
+        self.assertEqual(dict(self.meta['other_versions']), {'v1.1.0': 1})
+        self.assertEqual((self.items['ktx']['oceniajacych_N'], self.items['ktx']['I_CVI']), (2, 1.0))
+        self.assertEqual((self.items['dg']['oceniajacych_N'], self.items['dg']['I_CVI']), (2, 0.5))   # bez oceny dg = 1 z v1.1.0
+        self.assertEqual(self.items['esoph']['oceniajacych_N'], 0)
+        rap = read(os.path.join(self.out, 'raport.md'))
+        self.assertIn('wyniki ankiety (atlas v1.2.0, 45 pozycji)', rap)
+        self.assertIn('Zgłoszenia z innej wersji atlasu (analizowane osobno, --wersja): v1.1.0: 1.', rap)
+        self.assertIn('z 45)', rap); self.assertIn('Same operacje (43)', rap)
+
+    def test_pilotaz_osobno(self):
+        res, meta = AN.main([self.src, '--wersja', 'v1.1.0', '--out', self.out + '-pilotaz', '--bez-weryfikacji'])
+        it = {r['id']: r for r in res['items']}
+        self.assertEqual((len(res['items']), len(res['participants']), dict(meta['other_versions'])), (31, 1, {'v1.2.0': 2}))
+        self.assertEqual((it['dg']['oceniajacych_N'], it['dg']['I_CVI']), (1, 0.0))
+        AN.use_base(AN.CURRENT_BASE)
 
 
 if __name__ == '__main__':

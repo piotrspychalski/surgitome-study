@@ -39,9 +39,11 @@ function boot(seen){
   const escGone=esc.getComputedStyle(esc.document.getElementById('intro')).display==='none'; await sleep(50); const ev3=esc.__gc.join(','); console.log('Esc zamyka i zapisuje:',escGone,esc.localStorage.getItem('surgitome-intro'),'| rola:',esc.localStorage.getItem('surgitome-rola'),'| zdarzenia:',ev3);
   const links=[...w.document.querySelectorAll('a[href="https://piotrspychalski.pl/"]')].map(a=>a.closest('#mCred,.bcred,.credit').id||a.closest('#mCred,.bcred,.credit').className);
   console.log('link pod nazwiskiem:',links.length,links.join(', '));
+  // SURGITOME-STUDY: informacji startowej z wyborem roli nie ma (zastępuje ją ankieta) — żadnego zapisu roli ani zdarzeń GoatCounter rola-*,
+  // także gdy rola jest zapisana z wersji głównej (wspólny localStorage na piotrspychalski.pl)
   const roleErr=[].concat(rolesPL==='Student,Pacjent,Lekarz'?[]:['role PL: '+rolesPL], rolesEN==='Student,Patient,Doctor'&&qEN==='Who are you?'?[]:['role EN: '+qEN+' '+rolesEN],
-    role1==='pacjent'&&ev1==='rola-wybor/pacjent,rola-wizyta/pacjent'?[]:['wybór: '+role1+' '+ev1], ev2==='rola-wizyta/pacjent'?[]:['wizyta: '+ev2],
-    ev3==='rola-wybor/pominieto'&&!esc.localStorage.getItem('surgitome-rola')?[]:['Esc: '+ev3]);
+    role1===null&&ev1===''?[]:['wybór: '+role1+' '+ev1], ev2===''?[]:['wizyta: '+ev2],
+    ev3===''&&!esc.localStorage.getItem('surgitome-rola')?[]:['Esc: '+ev3]);
   const ok=!errs.length && !roleErr.length && links.length===4 && !vis1 && escGone && inBox!=='none' && outBox==='none';
   console.log('errors',JSON.stringify(ok?[]:errs.concat(roleErr, links.length===4?[]:['linki: '+links.length], vis1?['okno widoczne po wyborze roli']:[], escGone?[]:['Esc nie zamyka'], outBox==='none'?[]:['klik obok nie zamyka'])));
   process.exit(0);

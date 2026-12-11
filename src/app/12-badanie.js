@@ -1,18 +1,21 @@
   /* ---------- SURGITOME-STUDY: ankieta ekspercka wbudowana w atlas ----------
      Wejście tylko z ?k=KOD (6 znaków, bez 0/O/1/I); w stronie są wyłącznie skróty kodów (12-badanie-kody.js, PBKDF2-HMAC-SHA-256).
      Kod jest od razu usuwany z paska adresu (GoatCounter i nagłówek Referer nie widzą go), a pamiętany w sessionStorage/localStorage.
-     Przebieg: informacja + zgoda → metryczka → instrukcja → atlas z panelem oceny (31 pozycji, skala 1–4 lub „poza moją dziedziną”,
+     Przebieg: informacja + zgoda → metryczka → instrukcja → atlas z panelem oceny (45 pozycji, skala 1–4 lub „poza moją dziedziną”,
      komentarz, czas na pozycji, obejrzane warianty) → SUS, przydatność, pytania otwarte → wysłanie JSON przez Web3Forms (pole data).
      Stan zapisywany na bieżąco w localStorage pod kluczem zależnym od kodu; ponowne wysłanie dozwolone (w analizie liczy się ostatnie).
      Zaczepienia w kodzie atlasu: studyTab (zakładki, menu telefonu), studyLang (setLang), studyKeys (klawisze), studyStart (13-start). */
-  var STUDY_SHA = '__STUDY_SHA__', STUDY_BASE = 'v1.1.0', STUDY_INFO_VER = '2026-10-07-2';
+  var STUDY_SHA = '__STUDY_SHA__', STUDY_BASE = 'v1.2.0', STUDY_INFO_VER = '2026-12-11-1';
   var ST_URL = 'https://api.web3forms.com/submit', ST_KEY = 'fe2f2a94-ba69-47b4-8c24-65c63ec31d85', ST_MAIL = 'piotr.spychalski@gumed.edu.pl';
   var ST_ALPHA = /^[A-HJ-NP-Z2-9]{6}$/, ST_EMAILCODE = /^E-[0-9a-f]{12}$/, ST_IDLE = 180000;
-  // pozycje do oceny (B4): 29 zabiegów + 2 moduły treści; kolejność jak w nawigacji (ANAT.PROCS)
-  var ST_IDS = ['esoph', 'dg', 'tg', 'gebp', 'sleeve', 'rygb', 'oagb', 'ds', 'bpd', 'whip', 'pppd', 'dp', 'hj', 'cdd', 'drain',
-    'liver', 'lv-guz', 'lv-b23', 'lv-rh', 'lv-lh', 'lv-alpps', 'oltx', 'sb', 'zakres', 'rh', 'lh', 'ar', 'ira', 'ipaa', 'hartmann', 'ileo'];
+  // pozycje do oceny (B4): 43 zabiegi + 2 moduły treści — wszystkie karty atlasu poza kategorią „Badania”; kolejność jak w nawigacji
+  // (kategoria → podgrupa → karta; tak samo ustawia ANAT.PROCS src/core/99-badanie.js).
+  // Lista zamrożona dla wersji badania (STUDY_BASE); tests/study_54.js sprawdza, że pokrywa się z kartami atlasu. Schemat 2 (v1.1.0) miał 31 pozycji.
+  var ST_IDS = ['esoph', 'dg', 'gebp', 'gstom', 'sleeve', 'rygb', 'ds', 'chole', 'whip', 'dp', 'hj', 'drain', 'liver', 'lv-guz', 'lv-rh', 'sb', 'witzel',
+    'zakres', 'rh', 'sf', 'lh', 'sig', 'ira', 'ar', 'apr', 'hartmann', 'hrev', 'ileo', 'iclo', 'appy', 'lich', 'tapp', 'tep', 'umb', 'tar', 'acs',
+    'thyr', 'ptx', 'adr', 'bcs', 'mast', 'ibr', 'axilla', 'ktx', 'oltx'];
   var ST_MODULES = { liver: 1, zakres: 1 };
-  var ITEMS = A.PROCS.map(function (p) { return p.id; }).filter(function (id) { return ST_IDS.indexOf(id) >= 0; });
+  var ITEMS = ST_IDS.filter(function (id) { return stIdx(id) >= 0; }); // kolejność z ST_IDS (= nawigacja: kategoria → karta), stała w odpowiedziach
   function stIdx(id) { for (var i = 0; i < A.PROCS.length; i++) if (A.PROCS[i].id === id) return i; return -1; }
   var ST_COUNTRIES = 'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
 
@@ -33,7 +36,7 @@
   var SUS_PL_OWN_ANCHORS = ['zdecydowanie się nie zgadzam', 'zdecydowanie się zgadzam'];
   // role uczestników; chirurdzy (specjaliści i rezydenci) to grupa ekspercka dla CVI, pozostali — użyteczność i opinie
   var ST_ROLES = ['surgeon', 'resident', 'physician', 'student', 'professional', 'patient'];
-  var ST_SPECS = ['gastro', 'radiology', 'oncology', 'internal', 'anaesthesia', 'emergency', 'family', 'other'];
+  var ST_SPECS = ['gastro', 'radiology', 'oncology', 'internal', 'endocrinology', 'nephrology', 'anaesthesia', 'emergency', 'family', 'other'];  // endocrinology, nephrology — od v1.2.0
   var ST_PROFS = ['nurse', 'dietitian', 'physio', 'paramedic', 'other'];
   // część B (przydatność): zestaw stwierdzeń według roli; ten sam klucz = to samo brzmienie we wszystkich zestawach
   var ST_USE_SETS = { surgeon: ['teaching', 'patients', 'imaging', 'recommend'], physician: ['myPatients', 'imaging', 'teaching', 'recommend'],
@@ -48,7 +51,7 @@
     en: {
       brand: 'SURGITOME-STUDY', langBtn: 'Polski', loading: 'Checking your invitation…',
       gateH: 'Take part in the study',
-      gateP1: 'This page is part of a research study on SURGITOME, a 3D atlas of postoperative gastrointestinal anatomy.',
+      gateP1: 'This page is part of a research study on SURGITOME, a 3D atlas of postoperative anatomy.',
       gateP2: 'If you have received an invitation, open the full link from the message (it ends with ?k= followed by a 6-character code) or type your code below.',
       gateInvH: 'With an invitation', gateMailH: 'Without an invitation',
       gateMailP: 'Enter your e-mail address. The address itself is not sent or stored: your browser turns it into a pseudonymous participant code, so that only your latest answers are counted. Use the same address if you come back later.',
@@ -56,12 +59,11 @@
       gateLbl: 'Access code', gateBtn: 'Continue', gateBad: 'This code is not valid. Please check it and try again.', gateChecking: 'Checking…',
       gateCrypto: 'This browser cannot verify the code. Please use an up-to-date browser (Chrome, Edge, Firefox or Safari).',
       gatePublic: 'The public version of SURGITOME is freely available at', contact: 'Questions:',
-      infoH: 'Participant information', infoLead: 'Expert validation of SURGITOME, a 3D atlas of postoperative gastrointestinal anatomy',
+      infoH: 'Participant information', infoLead: 'Expert validation of SURGITOME, a 3D atlas of postoperative anatomy',
       infoAimH: 'Purpose', infoAim: 'We are asking surgeons to assess whether the schematic 3D models in SURGITOME represent postoperative anatomy accurately, and all participants — surgeons, other physicians, medical students, other healthcare professionals and patients — how usable and useful the application is. The results will be used to correct the atlas and will be published in aggregate form.',
-      infoWhatH: 'What you will do', infoWhat: 'After a few questions about you, you will choose which of the 31 items (29 operations and 2 teaching modules) you want to assess — only those will be shown — and rate each of them on a 4-point scale, with an optional comment. At the end there is a short usability questionnaire (System Usability Scale) and a few questions about usefulness. Rating all 31 items takes about 20–25 minutes, fewer items take less. Your answers are saved automatically in this browser, so you can stop and continue later on the same device.',
+      infoWhatH: 'What you will do', infoWhat: 'After a few questions about you, you will choose which of the 45 items (43 operations and 2 teaching modules) you want to assess — only those will be shown — and rate each of them on a 4-point scale, with an optional comment. At the end there is a short usability questionnaire (System Usability Scale) and a few questions about usefulness. Rating all 45 items takes about 30–40 minutes, fewer items take less. Your answers are saved automatically in this browser, so you can stop and continue later on the same device.',
       infoVolH: 'Voluntary participation', infoVol: 'Participation is voluntary and unpaid. You may skip items outside your expertise and stop at any time without giving a reason; answers you have not submitted are not sent.',
       infoDataH: 'Data protection', infoData: 'We do not ask for your name, e-mail address or any other personal data. Your answers are linked only to the code in your invitation link or — if you take part without an invitation — to a pseudonymous code that your browser computes from your e-mail address (one-way hash; the address itself is neither sent nor stored, but anyone who knows it could compute the same code, so the data are pseudonymised rather than anonymous; it also lets us find and delete your answers if you ask us to). They are sent to the investigator’s mailbox via the Web3Forms service, whose notification also shows the sender’s IP address; IP addresses are not entered into the study dataset. Results are reported only in aggregate; free-text comments may be quoted without any identifying information. Please do not write anything about your own health or about identifiable patients in the comments.',
-      infoEthH: 'Ethics', infoEth: 'Opinion of the Bioethics Committee: [number and date to be added].',
       infoWhoH: 'Investigator', infoWho: 'Piotr Spychalski, MD, PhD — Department of Oncological, Transplant and General Surgery, Medical University of Gdańsk, Poland.',
       consent: 'I have read the information above and I agree to take part in this study.', start: 'Start',
       demoH: 'About you', choose: 'Choose…', other: 'Other', specify: 'Please specify', yes: 'Yes', no: 'No', back: 'Back', next: 'Continue',
@@ -72,16 +74,16 @@
       role: { surgeon: 'Surgeon (specialist)', resident: 'Surgical resident / trainee', physician: 'Physician, non-surgical specialty', student: 'Medical student',
         professional: 'Other healthcare professional (non-physician)', patient: 'Patient' },
       spec: { gastro: 'Gastroenterology / endoscopy', radiology: 'Radiology', oncology: 'Oncology (clinical or radiation)', internal: 'Internal medicine',
-        anaesthesia: 'Anaesthesiology and intensive care', emergency: 'Emergency medicine', family: 'Family medicine', other: 'Other' },
+        endocrinology: 'Endocrinology', nephrology: 'Nephrology / transplantation', anaesthesia: 'Anaesthesiology and intensive care', emergency: 'Emergency medicine', family: 'Family medicine', other: 'Other' },
       prof: { nurse: 'Nurse / midwife', dietitian: 'Dietitian', physio: 'Physiotherapist', paramedic: 'Paramedic', other: 'Other' },
-      dYears: 'Years since completing specialist training', dRes: 'Gastrointestinal resections you perform per year (as operating surgeon)', dUsed: 'Have you used SURGITOME before?',
-      fColorectal: 'Colorectal surgery', fUpper: 'Upper GI and bariatric surgery', fHpb: 'HPB and transplant surgery', fGeneral: 'General surgery — no single focus (various areas)', fOther: 'Another field',
+      dYears: 'Years since completing specialist training', dRes: 'Operations of the types shown in the atlas that you perform per year (as operating surgeon)', dUsed: 'Have you used SURGITOME before?',
+      fColorectal: 'Colorectal surgery', fUpper: 'Upper GI and bariatric surgery', fHpb: 'HPB and transplant surgery', fEndocrine: 'Endocrine surgery', fBreast: 'Breast surgery', fHernia: 'Hernia and abdominal wall surgery', fGeneral: 'General surgery — no single focus (various areas)', fOther: 'Another field',
       sSpecialist: 'Specialist surgeon (completed specialist training)', sResident: 'Surgical resident / trainee',
       selH: 'Which items will you assess?', selP: 'Choose the operations and teaching modules you want to assess — for example those within your experience. Only the selected items will be shown in the atlas. You can change the selection later (Instructions → Change selection).',
       selAll: 'Select all', selNone: 'Clear', selCat: 'all in this category', selCount: function (k, n) { return 'Selected: ' + k + ' / ' + n; }, selErr: 'Please select at least one item.',
       selChange: 'Change selection',
       howH: 'How to rate',
-      how1: 'Only the items you selected are shown. Go through them in the order of the navigation at the top (category → procedure). Each item has several frames (bar at the bottom) and some have variants (buttons above the model).',
+      how1: 'Only the items you selected are shown. Go through them in the order of the navigation at the top (category → procedure). Each item has several frames (bar at the bottom) and some have variants (in the bottom bar, next to the frames; on some items the variant is set on two or three axes, e.g. extent of resection and type of reconstruction). Some operations first ask for the surgical approach (e.g. laparoscopic or robotic); you can change it with “Change approach” at the bottom.',
       how2: 'For each item, rate the statement “The 3D representation of the postoperative anatomy is accurate” (for the two teaching modules: “The content is anatomically and clinically accurate”). The rating applies to the item as a whole; if a problem concerns one variant, please name it in the comment.',
       how3: 'Scale: 1 — not accurate · 2 — somewhat accurate (major revision needed) · 3 — quite accurate (minor revision needed) · 4 — highly accurate. If an item is outside your expertise, choose “Outside my expertise / cannot judge”.',
       how2U: 'For each item, rate the statement “This presentation is understandable to me”. The rating applies to the item as a whole; if something is unclear, please describe it in the comment.',
@@ -95,7 +97,7 @@
       r1: 'not accurate', r2: 'somewhat accurate (major revision needed)', r3: 'quite accurate (minor revision needed)', r4: 'highly accurate',
       na: 'Outside my expertise / cannot judge', comment: 'Comment (optional)', commentPh: 'If the problem concerns a specific variant, please name it.',
       varsOne: 'Your rating applies to the item as a whole — please go through all of its frames first.',
-      varsMany: function (n) { return 'This item has ' + n + ' variants (buttons above the model). Your rating applies to the item as a whole — please review all variants first.'; },
+      varsMany: function (n) { return 'This item has ' + n + ' variants (bottom bar). Your rating applies to the item as a whole — please review all variants first.'; },
       viewed: function (k, n) { return 'Variants viewed: ' + k + ' / ' + n; },
       saved: 'Saved ✓', savedMissing: function (k, n) { return 'Saved. You have not viewed ' + k + ' of ' + n + ' variants yet.'; },
       noStore: 'Autosave is not available in this browser — please do not close the page before submitting.',
@@ -108,9 +110,9 @@
       use: { teaching: 'SURGITOME would be useful for teaching medical students and residents.', patients: 'SURGITOME would be useful when explaining an operation to patients.',
         imaging: 'SURGITOME would help in interpreting postoperative CT or endoscopy.', recommend: 'I would recommend SURGITOME to colleagues.',
         myPatients: 'SURGITOME helps me understand the postoperative anatomy of the patients I treat.',
-        learn: 'SURGITOME helps me understand anatomy after gastrointestinal surgery.', exam: 'SURGITOME would be useful for learning and exam preparation.',
+        learn: 'SURGITOME helps me understand anatomy after surgery.', exam: 'SURGITOME would be useful for learning and exam preparation.',
         textbook: 'SURGITOME explains postoperative anatomy better than textbook illustrations.', recommendPeers: 'I would recommend SURGITOME to other students.',
-        patientAnatomy: 'SURGITOME helps me understand what a patient’s digestive tract looks like after surgery (e.g. for stoma care or nutrition).',
+        patientAnatomy: 'SURGITOME helps me understand what a patient’s anatomy looks like after surgery (e.g. for stoma or wound care, nutrition or rehabilitation).',
         dailyWork: 'I would use SURGITOME in my daily work.',
         understandOp: 'SURGITOME helped me understand what the operation involves.', prepare: 'SURGITOME would help me prepare for an operation or understand my condition after it.',
         layIntelligible: 'SURGITOME is understandable without medical knowledge.', recommendPatients: 'I would recommend SURGITOME to other patients.' },
@@ -128,7 +130,7 @@
     pl: {
       brand: 'SURGITOME-STUDY', langBtn: 'English', loading: 'Sprawdzanie zaproszenia…',
       gateH: 'Weź udział w badaniu',
-      gateP1: 'Ta strona jest częścią badania naukowego dotyczącego SURGITOME — atlasu 3D anatomii po operacjach przewodu pokarmowego.',
+      gateP1: 'Ta strona jest częścią badania naukowego dotyczącego SURGITOME — atlasu 3D anatomii pooperacyjnej.',
       gateP2: 'Jeśli otrzymałeś(-aś) zaproszenie, otwórz pełny link z wiadomości (kończy się na ?k= i 6-znakowym kodzie) albo wpisz kod poniżej.',
       gateInvH: 'Z zaproszeniem', gateMailH: 'Bez zaproszenia',
       gateMailP: 'Wpisz swój adres e-mail. Sam adres nie jest wysyłany ani zapisywany: przeglądarka zamienia go na pseudonimowy kod uczestnika, dzięki któremu liczą się tylko Twoje ostatnie odpowiedzi. Jeśli wrócisz później, użyj tego samego adresu.',
@@ -136,12 +138,11 @@
       gateLbl: 'Kod dostępu', gateBtn: 'Dalej', gateBad: 'Ten kod jest nieprawidłowy. Sprawdź go i spróbuj ponownie.', gateChecking: 'Sprawdzanie…',
       gateCrypto: 'Ta przeglądarka nie może sprawdzić kodu. Użyj aktualnej przeglądarki (Chrome, Edge, Firefox lub Safari).',
       gatePublic: 'Publiczna wersja SURGITOME jest dostępna bezpłatnie pod adresem', contact: 'Pytania:',
-      infoH: 'Informacja dla uczestnika', infoLead: 'Ekspercka walidacja SURGITOME — atlasu 3D anatomii po operacjach przewodu pokarmowego',
+      infoH: 'Informacja dla uczestnika', infoLead: 'Ekspercka walidacja SURGITOME — atlasu 3D anatomii pooperacyjnej',
       infoAimH: 'Cel', infoAim: 'Prosimy chirurgów o ocenę, czy schematyczne modele 3D w SURGITOME trafnie przedstawiają anatomię pooperacyjną, a wszystkich uczestników — chirurgów, lekarzy innych specjalności, studentów medycyny, innych profesjonalistów medycznych i pacjentów — o ocenę użyteczności i przydatności aplikacji. Wyniki posłużą do poprawienia atlasu i zostaną opublikowane w formie zbiorczej.',
-      infoWhatH: 'Przebieg', infoWhat: 'Po kilku pytaniach o Ciebie wybierzesz, które z 31 pozycji (29 operacji i 2 moduły dydaktyczne) chcesz ocenić — tylko te zostaną pokazane — i ocenisz każdą w skali 4-stopniowej, z możliwością komentarza. Na końcu jest krótki kwestionariusz użyteczności (System Usability Scale) i kilka pytań o przydatność. Ocena wszystkich 31 pozycji zajmuje ok. 20–25 minut, mniejszej liczby — mniej. Odpowiedzi zapisują się automatycznie w tej przeglądarce, więc możesz przerwać i dokończyć później na tym samym urządzeniu.',
+      infoWhatH: 'Przebieg', infoWhat: 'Po kilku pytaniach o Ciebie wybierzesz, które z 45 pozycji (43 operacje i 2 moduły dydaktyczne) chcesz ocenić — tylko te zostaną pokazane — i ocenisz każdą w skali 4-stopniowej, z możliwością komentarza. Na końcu jest krótki kwestionariusz użyteczności (System Usability Scale) i kilka pytań o przydatność. Ocena wszystkich 45 pozycji zajmuje ok. 30–40 minut, mniejszej liczby — mniej. Odpowiedzi zapisują się automatycznie w tej przeglądarce, więc możesz przerwać i dokończyć później na tym samym urządzeniu.',
       infoVolH: 'Dobrowolność', infoVol: 'Udział jest dobrowolny i nieodpłatny. Możesz pominąć pozycje spoza swojej dziedziny i przerwać w dowolnym momencie bez podawania przyczyny; niewysłane odpowiedzi nie są przekazywane.',
       infoDataH: 'Ochrona danych', infoData: 'Nie prosimy o imię i nazwisko, adres e-mail ani inne dane osobowe. Odpowiedzi są powiązane wyłącznie z kodem z linku w zaproszeniu albo — przy udziale bez zaproszenia — z pseudonimowym kodem, który przeglądarka wylicza z Twojego adresu e-mail (skrót jednokierunkowy; sam adres nie jest wysyłany ani zapisywany, ale znając go, można wyliczyć ten sam kod, więc dane są pseudonimizowane, a nie anonimowe; pozwala to też odnaleźć i usunąć Twoje odpowiedzi na Twoją prośbę). Trafiają do skrzynki badacza przez serwis Web3Forms, którego powiadomienie pokazuje też adres IP nadawcy; adresy IP nie są wprowadzane do danych badania. Wyniki są przedstawiane wyłącznie zbiorczo; odpowiedzi opisowe mogą być cytowane bez informacji identyfikujących. Prosimy nie wpisywać w komentarzach informacji o własnym zdrowiu ani o możliwych do zidentyfikowania pacjentach.',
-      infoEthH: 'Komisja bioetyczna', infoEth: 'Opinia Komisji Bioetycznej: [numer i data do uzupełnienia].',
       infoWhoH: 'Badacz', infoWho: 'dr n. med. Piotr Spychalski — Klinika Chirurgii Onkologicznej, Transplantacyjnej i Ogólnej, Gdański Uniwersytet Medyczny.',
       consent: 'Przeczytałem(-am) powyższą informację i zgadzam się na udział w badaniu.', start: 'Rozpocznij',
       demoH: 'Informacje o Tobie', choose: 'Wybierz…', other: 'Inna', specify: 'Jaka?', yes: 'Tak', no: 'Nie', back: 'Wstecz', next: 'Dalej',
@@ -152,16 +153,16 @@
       role: { surgeon: 'Chirurg (specjalista)', resident: 'Rezydent / lekarz w trakcie specjalizacji z chirurgii', physician: 'Lekarz innej specjalności (nie chirurg)', student: 'Student(ka) medycyny',
         professional: 'Inny profesjonalista medyczny (nie lekarz)', patient: 'Pacjent(ka)' },
       spec: { gastro: 'Gastroenterologia / endoskopia', radiology: 'Radiologia', oncology: 'Onkologia (kliniczna lub radioterapia)', internal: 'Choroby wewnętrzne',
-        anaesthesia: 'Anestezjologia i intensywna terapia', emergency: 'Medycyna ratunkowa', family: 'Medycyna rodzinna', other: 'Inna' },
+        endocrinology: 'Endokrynologia', nephrology: 'Nefrologia / transplantologia', anaesthesia: 'Anestezjologia i intensywna terapia', emergency: 'Medycyna ratunkowa', family: 'Medycyna rodzinna', other: 'Inna' },
       prof: { nurse: 'Pielęgniarka / pielęgniarz / położna', dietitian: 'Dietetyk', physio: 'Fizjoterapeuta', paramedic: 'Ratownik medyczny', other: 'Inny' },
-      dYears: 'Lata od uzyskania specjalizacji', dRes: 'Liczba resekcji przewodu pokarmowego rocznie (jako operator)', dUsed: 'Czy korzystałeś(-aś) wcześniej z SURGITOME?',
-      fColorectal: 'Chirurgia kolorektalna', fUpper: 'Chirurgia górnego odcinka przewodu pokarmowego i bariatryczna', fHpb: 'Chirurgia HPB i transplantacyjna', fGeneral: 'Chirurgia ogólna — bez wąskiego profilu (różne obszary)', fOther: 'Inna dziedzina',
+      dYears: 'Lata od uzyskania specjalizacji', dRes: 'Liczba operacji rocznie (jako operator) spośród rodzajów pokazanych w atlasie', dUsed: 'Czy korzystałeś(-aś) wcześniej z SURGITOME?',
+      fColorectal: 'Chirurgia kolorektalna', fUpper: 'Chirurgia górnego odcinka przewodu pokarmowego i bariatryczna', fHpb: 'Chirurgia HPB i transplantacyjna', fEndocrine: 'Chirurgia endokrynna', fBreast: 'Chirurgia piersi', fHernia: 'Chirurgia przepuklin i ściany jamy brzusznej', fGeneral: 'Chirurgia ogólna — bez wąskiego profilu (różne obszary)', fOther: 'Inna dziedzina',
       sSpecialist: 'Specjalista (po specjalizacji)', sResident: 'Rezydent / lekarz w trakcie specjalizacji',
       selH: 'Które pozycje chcesz ocenić?', selP: 'Zaznacz operacje i moduły dydaktyczne, które chcesz ocenić — na przykład te, z którymi masz doświadczenie. W atlasie zostaną pokazane tylko zaznaczone pozycje. Wybór możesz później zmienić (Instrukcja → Zmień wybór).',
       selAll: 'Zaznacz wszystkie', selNone: 'Wyczyść', selCat: 'wszystkie w tej kategorii', selCount: function (k, n) { return 'Zaznaczone: ' + k + ' / ' + n; }, selErr: 'Zaznacz co najmniej jedną pozycję.',
       selChange: 'Zmień wybór',
       howH: 'Jak oceniać',
-      how1: 'Widoczne są tylko wybrane przez Ciebie pozycje. Przechodź przez nie w kolejności nawigacji u góry (kategoria → zabieg). Każda pozycja ma kilka kadrów (pasek na dole), a część ma warianty (przyciski nad modelem).',
+      how1: 'Widoczne są tylko wybrane przez Ciebie pozycje. Przechodź przez nie w kolejności nawigacji u góry (kategoria → zabieg). Każda pozycja ma kilka kadrów (pasek na dole), a część ma warianty (w dolnym pasku, obok kadrów; w części pozycji wariant ustawia się w dwóch–trzech osiach, np. zakres resekcji i rodzaj rekonstrukcji). Część operacji zaczyna się od pytania o dostęp (np. laparoskopowy, robotyczny); zmienisz go przyciskiem „Zmień dostęp” na dole.',
       how2: 'Dla każdej pozycji oceń stwierdzenie „Trójwymiarowe przedstawienie anatomii pooperacyjnej jest trafne” (dla dwóch modułów dydaktycznych: „Treść jest poprawna anatomicznie i klinicznie”). Ocena dotyczy całej pozycji; jeśli uwaga dotyczy jednego wariantu, podaj go w komentarzu.',
       how3: 'Skala: 1 — nietrafne · 2 — w pewnym stopniu trafne (wymaga dużych poprawek) · 3 — dość trafne (wymaga drobnych poprawek) · 4 — bardzo trafne. Jeśli pozycja wykracza poza Twoją dziedzinę, wybierz „Poza moją dziedziną / nie potrafię ocenić”.',
       how2U: 'Dla każdej pozycji oceń stwierdzenie „To przedstawienie jest dla mnie zrozumiałe”. Ocena dotyczy całej pozycji; jeśli coś jest niejasne, opisz to w komentarzu.',
@@ -175,7 +176,7 @@
       r1: 'nietrafne', r2: 'w pewnym stopniu trafne (wymaga dużych poprawek)', r3: 'dość trafne (wymaga drobnych poprawek)', r4: 'bardzo trafne',
       na: 'Poza moją dziedziną / nie potrafię ocenić', comment: 'Komentarz (opcjonalnie)', commentPh: 'Jeśli uwaga dotyczy konkretnego wariantu, podaj jego nazwę.',
       varsOne: 'Ocena dotyczy całej pozycji — przejrzyj najpierw wszystkie jej kadry.',
-      varsMany: function (n) { return 'Ta pozycja ma ' + n + ' ' + plWar(n) + ' (przyciski nad modelem). Ocena dotyczy całej pozycji — przejrzyj najpierw wszystkie warianty.'; },
+      varsMany: function (n) { return 'Ta pozycja ma ' + n + ' ' + plWar(n) + ' (dolny pasek). Ocena dotyczy całej pozycji — przejrzyj najpierw wszystkie warianty.'; },
       viewed: function (k, n) { return 'Obejrzane warianty: ' + k + ' / ' + n; },
       saved: 'Zapisano ✓', savedMissing: function (k, n) { return 'Zapisano. Nie obejrzano jeszcze ' + k + ' z ' + n + ' wariantów.'; },
       noStore: 'Automatyczny zapis nie działa w tej przeglądarce — nie zamykaj strony przed wysłaniem odpowiedzi.',
@@ -189,9 +190,9 @@
       use: { teaching: 'SURGITOME byłby przydatny w nauczaniu studentów i rezydentów.', patients: 'SURGITOME byłby przydatny w rozmowie z pacjentem o operacji.',
         imaging: 'SURGITOME ułatwiłby interpretację TK lub endoskopii po operacji.', recommend: 'Poleciłbym (poleciłabym) SURGITOME koleżankom i kolegom.',
         myPatients: 'SURGITOME pomaga mi zrozumieć anatomię pooperacyjną pacjentów, których leczę.',
-        learn: 'SURGITOME pomaga mi zrozumieć anatomię po operacjach przewodu pokarmowego.', exam: 'SURGITOME byłby przydatny w nauce i przygotowaniu do egzaminów.',
+        learn: 'SURGITOME pomaga mi zrozumieć anatomię po operacjach chirurgicznych.', exam: 'SURGITOME byłby przydatny w nauce i przygotowaniu do egzaminów.',
         textbook: 'SURGITOME wyjaśnia anatomię pooperacyjną lepiej niż ryciny w podręcznikach.', recommendPeers: 'Poleciłbym (poleciłabym) SURGITOME innym studentom.',
-        patientAnatomy: 'SURGITOME pomaga mi zrozumieć, jak wygląda przewód pokarmowy pacjenta po operacji (np. przy opiece nad stomią lub żywieniu).',
+        patientAnatomy: 'SURGITOME pomaga mi zrozumieć, jak wygląda anatomia pacjenta po operacji (np. przy opiece nad stomią lub raną, żywieniu albo rehabilitacji).',
         dailyWork: 'Korzystał(a)bym z SURGITOME w codziennej pracy.',
         understandOp: 'SURGITOME pomógł mi zrozumieć, na czym polega operacja.', prepare: 'SURGITOME pomógłby mi przygotować się do operacji lub zrozumieć mój stan po niej.',
         layIntelligible: 'SURGITOME jest zrozumiały bez wiedzy medycznej.', recommendPatients: 'Poleciłbym (poleciłabym) SURGITOME innym pacjentom.' },
@@ -242,7 +243,7 @@
 
   /* ---------- stan ---------- */
   function stNew(code) {
-    return { v: 2, code: code, access: ST_EMAILCODE.test(code) ? 'open' : 'invited', lang: 'en', phase: 'info', consent: null, started: null, demo: {}, sel: null, items: {}, cur: ITEMS[0], activeMs: 0,
+    return { v: 3, base: STUDY_BASE, code: code, access: ST_EMAILCODE.test(code) ? 'open' : 'invited', lang: 'en', phase: 'info', consent: null, started: null, demo: {}, sel: null, items: {}, cur: ITEMS[0], activeMs: 0,
       sus: [null, null, null, null, null, null, null, null, null, null], use: {}, open: { missing: '', incorrect: '' }, finishedEarly: false, tourDone: false, submissions: [] };
   }
   var stSaveT = null;
@@ -259,16 +260,13 @@
   function stSelIds() { return ST && ST.sel ? ITEMS.filter(function (id) { return ST.sel.indexOf(id) >= 0; }) : ITEMS.slice(); }
   function stIsSel(id) { return !ST || !ST.sel || ST.sel.indexOf(id) >= 0; }
   function stCount() { return stSelIds().filter(stRated).length; }
-  // stan z wersji 1 ankiety (bez wyboru pozycji i ról): rola ze statusu, powrót do wyboru pozycji (zaznaczone dotąd ocenione)
-  function stMigrate(s) {
-    if (s.v === 1) {
-      var D = s.demo || (s.demo = {});
-      if (!D.role && D.status) D.role = D.status === 'resident' ? 'resident' : 'surgeon';
-      if (D.country && !D.countryChoice) D.countryChoice = D.country === 'PL' ? 'PL' : 'other';
-      s.v = 2; s.sel = null;
-      if (['howto', 'atlas', 'final', 'thanks'].indexOf(s.phase) >= 0) s.phase = 'select';
-    }
-    return s;
+  // stan zapisany przy innej wersji atlasu w badaniu (v1.1.0: schemat 1–2, 31 inne pozycje) — nie wznawia się: zostaje w przeglądarce
+  // pod osobnym kluczem (…:<wersja>), a badanie zaczyna się od nowa (nowa informacja dla uczestnika i zgoda, nowa lista pozycji)
+  function stResume(saved, code) {
+    if (!saved || saved.code !== code) return null;
+    if (saved.v === 3 && saved.base === STUDY_BASE) return saved;
+    lsSet('surgitome-study:' + code + ':' + (saved.base || 'v1.1.0'), JSON.stringify(saved));
+    return null;
   }
 
   /* ---------- wejście ---------- */
@@ -289,9 +287,9 @@
   function stOpen(code) {
     stCode = code; ssSet('surgitome-study-k', code); lsSet('surgitome-study-last', code);
     var saved = null; try { saved = JSON.parse(lsGet('surgitome-study:' + code)); } catch (e) {}
-    ST = saved && (saved.v === 1 || saved.v === 2) && saved.code === code ? stMigrate(saved) : stNew(code);
+    ST = stResume(saved, code) || stNew(code);
     if (!ST.access) ST.access = ST_EMAILCODE.test(code) ? 'open' : 'invited';
-    if (!saved) ST.lang = stGateLang;
+    if (ST !== saved) ST.lang = saved && (saved.lang === 'pl' || saved.lang === 'en') ? saved.lang : stGateLang;
     if (ITEMS.indexOf(ST.cur) < 0 || !stIsSel(ST.cur)) ST.cur = stSelIds()[0];
     stSave();
     if (LANG !== ST.lang) setLang(ST.lang); // przez studyLang odświeża też ankietę
@@ -383,7 +381,8 @@
   function stInfo() {
     var box = stPage();
     box.appendChild(E('h2', '', T('infoH'))); box.appendChild(E('p', 'stlead', T('infoLead')));
-    [['infoAimH', 'infoAim'], ['infoWhatH', 'infoWhat'], ['infoVolH', 'infoVol'], ['infoDataH', 'infoData'], ['infoEthH', 'infoEth'], ['infoWhoH', 'infoWho']].forEach(function (s) {
+    // opinia komisji bioetycznej: po jej uzyskaniu dopisz ['infoEthH', 'infoEth'] przed ['infoWhoH', …] i oba teksty w ST_TXT (decyzja autora 2026-12-11)
+    [['infoAimH', 'infoAim'], ['infoWhatH', 'infoWhat'], ['infoVolH', 'infoVol'], ['infoDataH', 'infoData'], ['infoWhoH', 'infoWho']].forEach(function (s) {
       box.appendChild(E('h3', '', T(s[0]))); box.appendChild(E('p', '', T(s[1])));
     });
     stContact(box);
@@ -438,7 +437,7 @@
     // rola i pytania zależne od roli
     var R = T('role');
     stQ(box, T('dRole'), stRadios('stRole', ST_ROLES.map(function (r) { return [r, R[r]]; }), D.role, function (v) { D.role = v; stSave(); upd(); }));
-    var fq = stQ(box, T('dField'), stRadios('stField', [['colorectal', T('fColorectal')], ['upper', T('fUpper')], ['hpb', T('fHpb')], ['general', T('fGeneral')], ['other', T('fOther')]], D.field,
+    var fq = stQ(box, T('dField'), stRadios('stField', [['colorectal', T('fColorectal')], ['upper', T('fUpper')], ['hpb', T('fHpb')], ['endocrine', T('fEndocrine')], ['breast', T('fBreast')], ['hernia', T('fHernia')], ['general', T('fGeneral')], ['other', T('fOther')]], D.field,
       function (v) { D.field = v; stSave(); oth.hidden = v !== 'other'; }));
     // podpowiedź: rezydenci i chirurdzy bez wąskiego profilu wpisywali w „Inna” np. „każda” (pilotaż 7.10.2026)
     var fh = E('p', 'stfine sthint', T('dFieldHint')); fh.id = 'stFieldHint'; fq.insertBefore(fh, fq.lastChild);
@@ -612,13 +611,14 @@
     return { type: !coarse ? 'desktop' : s < 600 ? 'phone' : 'tablet', viewport: window.innerWidth + 'x' + window.innerHeight, screen: sw + 'x' + sh, touch: !!touch, layout: MOBILE ? 'mobile' : 'desktop' };
   }
   function stPayload() {
-    // schemat 2: wszystkie 31 pozycji z flagą selected; ocena, komentarz i czas tylko dla wybranych
+    // schemat 3 (atlas v1.2.0): wszystkie 45 pozycji z flagą selected; ocena, komentarz i czas tylko dla wybranych
+    // (schemat 2 = v1.1.0, 31 pozycji o innym zakresie — analizowany osobno)
     var items = ITEMS.map(function (id, n) {
       var p = A.PROCS[stIdx(id)], it = ST.items[id] || {}, sel = stIsSel(id);
       return { n: n + 1, id: id, kind: ST_MODULES[id] ? 'module' : 'operation', selected: sel, rating: sel && !it.na ? (it.r || null) : null, na: sel && !!it.na, comment: sel ? it.c || '' : '',
         ms: Math.round(it.ms || 0), variants: p.variants.length, variantsSeen: (it.seen || []).length, ratedAt: sel ? it.at || null : null };
     });
-    return { study: 'SURGITOME-STUDY', schema: 2, code: ST.code, access: ST.access || 'invited', idType: ST_EMAILCODE.test(ST.code) ? 'email-hash' : 'invitation', version: { base: STUDY_BASE, sha: STUDY_SHA }, lang: ST.lang, device: stDevice(),
+    return { study: 'SURGITOME-STUDY', schema: 3, code: ST.code, access: ST.access || 'invited', idType: ST_EMAILCODE.test(ST.code) ? 'email-hash' : 'invitation', version: { base: STUDY_BASE, sha: STUDY_SHA }, lang: ST.lang, device: stDevice(),
       consent: ST.consent, started: ST.started, submitted: stNow(), submission: ST.submissions.length + 1, activeMs: Math.round(ST.activeMs),
       demographics: ST.demo, selected: stSelIds(), rated: stCount(), total: stSelIds().length, finishedEarly: !!ST.finishedEarly, items: items,
       ratingMeasure: stMeasure(), sus: ST.sus.slice(), susScore: stSusScore(ST.sus), susLang: 'en', susHelp: stL() === 'pl' ? 'pl-own' : null,

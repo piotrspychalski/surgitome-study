@@ -17,7 +17,9 @@ function boot(o){ o=o||{}; const dom=new JSDOM(html,{runScripts:'outside-only',p
   if(o.fav) w.localStorage.setItem('surgitome-fav',JSON.stringify(o.fav));
   w.matchMedia=q=>({matches:!!o.mobile&&/max-width: 760px/.test(q),addEventListener(){}});
   w.HTMLCanvasElement.prototype.getContext=function(){return new Proxy({},{get(_,k){ if(k==='createImageData') return (a,b)=>({data:new Uint8ClampedArray(a*b*4)}); if(k==='measureText') return ()=>({width:10}); return ()=>null; }, set(){return true}})};
-  w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); w.eval(sc[1]); return w; }
+  w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); w.eval(sc[1]);
+  { const ov=w.document.getElementById('stOv'); if (ov) ov.hidden=true; } // SURGITOME-STUDY: bez ekranu kodu ankiety (zasłania atlas i przejmuje klawisze)
+  return w; }
 async function search(w, txt){ const q=w.document.getElementById('q'); q.value=txt; q.dispatchEvent(new w.Event('input')); const first=w.document.querySelector('#qres .qitem b'); const lbl=first?first.textContent:''; q.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter'})); await sleep(450); return lbl; }
 const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,bubbles:true}));
 (async()=>{
@@ -89,7 +91,7 @@ const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,b
   ok(groups()[0].querySelectorAll('.vbtn').length===2&&pressed()==='ry','bypass: przyciski osi '+pressed());
   const gc=[]; w.goatcounter={count:o=>gc.push(o.path)};
   await click(vbtn('zesp','oagb')); ok(vid()==='oagb'&&pressed()==='oagb','bypass → OAGB: '+vid()+' '+pressed());
-  await sleep(2200); ok(gc.pop()==='zabieg/rygb/oagb','ścieżka statystyk OAGB: '+gc);
+  await sleep(2200); ok(String(gc.pop()).replace(/^study\//,'')==='zabieg/rygb/oagb','ścieżka statystyk OAGB: '+gc);
   const refs=()=>$('pRefsList').textContent;
   ok(/Rutledge/.test(refs())&&!/Mason|Wittgrove/.test(refs()),'piśmiennictwo OAGB: '+refs().slice(0,200));
   await toFrame(0); ok(w.__sgTest.frames()[0].k==='access'&&!$('acc').hidden&&set()==='-lr','OAGB: kadr „Dostęp” '+set());

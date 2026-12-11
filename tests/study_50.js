@@ -39,7 +39,8 @@ const gateMsg=b=>{ const e=b.$('stGateMsg'); return e?e.textContent:''; };
   ok(h2(b)==='Participant information','dobry kod: '+h2(b)); ok(b.w.location.search==='?ref=mail'&&b.w.location.hash==='#x','adres po usunięciu kodu: '+b.w.location.href);
   ok(b.w.__sgStudy.state().code===TEST_CODE&&b.w.__sgStudy.state().lang==='en','stan sesji / język domyślny EN');
   ok(b.D.documentElement.classList.contains('stov'),'pod ekranami ankiety renderowanie 3D nie jest wstrzymane (klasa stov)');
-  ok(b.D.querySelector('#stOv').textContent.includes('[number and date to be added]'),'brak miejsca na opinię komisji bioetycznej');
+  ok(!/Bioethics|Ethics|to be added/.test(b.D.querySelector('#stOv').textContent),'informacja: linia o komisji bioetycznej (usunięta do czasu opinii, decyzja autora 2026-12-11)');
+  ok(b.D.querySelector('#stOv').textContent.includes('which of the 45 items (43 operations and 2 teaching modules)'),'informacja: liczba pozycji');
   // 4. wznowienie bez kodu w adresie: z sessionStorage, z localStorage; nieaktualny zapamiętany kod — zaproszenie bez komunikatu błędu
   b=boot({session:{'surgitome-study-k':TEST_CODE},store:{}}); await sleep(600);
   ok(h2(b)==='Participant information','wznowienie z sessionStorage: '+h2(b));
@@ -58,7 +59,7 @@ const gateMsg=b=>{ const e=b.$('stGateMsg'); return e?e.textContent:''; };
   ok(/'study\/zabieg\/'/.test(HTML),'zdarzenia zabiegów bez przedrostka study/');
   // 7. bez badań ETHOS/SCAR
   ok(!b.w.ANAT.PROCS.some(p=>p.split||p.cat==='trials')&&!b.w.ANAT.CATS.some(c=>c.id==='trials'),'badania w ANAT');
-  ok(b.w.__sgStudy.items.length===31,'pozycji do oceny: '+b.w.__sgStudy.items.length);
+  ok(b.w.__sgStudy.items.length===45,'pozycji do oceny: '+b.w.__sgStudy.items.length);
   allErrs.push(...b.errs);
   // 8. bez zaproszenia: e-mail → pseudonimowy kod E-…
   b=boot({store:{}}); await sleep(400); allErrs.push(...b.errs);

@@ -26,13 +26,13 @@ const MOB=process.argv.includes('mobile'); const fails=[], allErrs=[]; function 
   }
   // menu telefonu: brak kategorii „Badania”
   if(MOB){ $('mMenuBtn').click(); await sleep(30); ok(![...D.querySelectorAll('#mMenuBody .mchip')].some(c=>/Badania|Trials/.test(c.textContent)),'telefon: „Badania” w menu'); $('mMenuClose').click(); }
-  // „Dalej” po ostatnim kadrze ostatniej pozycji (Ileostomia, ostatni wariant) nie prowadzi do badań
-  [...D.querySelectorAll('#cats .cat')].find(c=>/Jelito grube|Large bowel/.test(c.textContent)).click(); await sleep(200);
+  // „Dalej” po ostatnim kadrze ostatniej pozycji (Transplantologia → Przeszczepienie wątroby, ostatni wariant) nie prowadzi do badań
+  [...D.querySelectorAll('#cats .cat')].find(c=>/Transplantologia|Transplantation/.test(c.textContent)).click(); await sleep(200);
   const tabs=[...D.querySelectorAll('#tabs .tab')]; tabs[tabs.length-1].click(); await sleep(500);
   const vb=D.querySelectorAll('#variants .vbtn'); vb[vb.length-1].click(); await sleep(500);
-  for(let i=0;i<20;i++){ $('btnNext').click(); await sleep(60); }
+  for(let i=0;i<80&&!$('btnNext').disabled;i++){ $('btnNext').click(); await sleep(60); }
   await sleep(500);
-  const cur=w.ANAT.PROCS[w.__sgTest.state().an]; ok(cur.id==='ileo'&&!cur.split,'„Dalej” po ostatniej pozycji: '+cur.id);
+  const cur=w.ANAT.PROCS[w.__sgTest.state().an]; ok(cur.id==='oltx'&&!cur.split,'„Dalej” po ostatniej pozycji: '+cur.id);
   ok($('btnNext').disabled,'„Dalej” aktywne na końcu listy');
   allErrs.push(...b.errs);
   console.log('badania ukryte'+(MOB?' (telefon)':'')+': dane, kategorie, wyszukiwarka PL/EN, ulubione, „Dalej”');

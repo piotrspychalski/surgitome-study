@@ -39,7 +39,7 @@ const key=(k,el)=>(el||w.document).dispatchEvent(new w.KeyboardEvent('keydown',{
   ok(b&&b['Uwaga']==='Test: kolor krezki za jasny'&&b.email==='czytelnik@example.com'&&/rh-ext/.test(b['Identyfikatory'])&&/kadr 3/.test(b['Zabieg / wariant / kadr']),'brak treści lub kontekstu w wiadomości');
   // SURGITOME-STUDY: własny temat (automat uwag kieruje poprawkę do repozytorium surgitome-study) i wersja kompilacji
   ok(b&&/^SURGITOME-STUDY — uwaga: Hemikolektomia prawa/.test(b.subject)&&b.from_name==='SURGITOME-STUDY','temat uwagi STUDY: '+(b&&b.subject));
-  ok(b&&/^v1\.1\.0 \/ \S+$/.test(b['Wersja STUDY']||''),'brak wersji STUDY w uwadze: '+(b&&b['Wersja STUDY']));
+  ok(b&&/^v1\.2\.0 \/ \S+$/.test(b['Wersja STUDY']||''),'brak wersji STUDY w uwadze: '+(b&&b['Wersja STUDY']));
   ok(/Dziękuję/.test($('fbStatus').textContent),'brak potwierdzenia wysyłki'); await sleep(1900); ok($('fb').hidden,'formularz nie zamyka się po wysłaniu');
   // błąd sieci → link do programu pocztowego
   mode='fail'; $('fbBtn').click(); $('fbMsg').value='Druga uwaga'; $('fbForm').dispatchEvent(new w.Event('submit',{cancelable:true})); await sleep(80);

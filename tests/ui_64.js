@@ -15,7 +15,9 @@ function boot(o){ o=o||{}; const dom=new JSDOM(html,{runScripts:'outside-only',p
   if(o.fav) w.localStorage.setItem('surgitome-fav',JSON.stringify(o.fav));
   w.matchMedia=q=>({matches:!!o.mobile&&/max-width: 760px/.test(q),addEventListener(){}});
   w.HTMLCanvasElement.prototype.getContext=function(){return new Proxy({},{get(_,k){ if(k==='createImageData') return (a,b)=>({data:new Uint8ClampedArray(a*b*4)}); if(k==='measureText') return ()=>({width:10}); return ()=>null; }, set(){return true}})};
-  w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); w.eval(sc[1]); return w; }
+  w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); w.eval(sc[1]);
+  { const ov=w.document.getElementById('stOv'); if (ov) ov.hidden=true; } // SURGITOME-STUDY: bez ekranu kodu ankiety (zasłania atlas i przejmuje klawisze)
+  return w; }
 async function search(w, txt){ const q=w.document.getElementById('q'); q.value=txt; q.dispatchEvent(new w.Event('input')); const first=w.document.querySelector('#qres .qitem b'); const lbl=first?first.textContent:''; q.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter'})); await sleep(450); return lbl; }
 const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,bubbles:true}));
 (async()=>{
@@ -68,7 +70,7 @@ const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,b
   // --- statystyki: ścieżka zabieg/<id karty>/<id wariantu> bez zmian
   const gc=[]; w.goatcounter={count:o=>gc.push(o.path)};
   await click(btn('zakres','posz')); await sleep(2200);
-  ok(gc.pop()==='zabieg/rh/rh-ext-anti','ścieżka statystyk wariantu: '+gc);
+  ok(String(gc.pop()).replace(/^study\//,'')==='zabieg/rh/rh-ext-anti','ścieżka statystyk wariantu: '+gc);
 
   // --- Kolektomia: wyszukanie „IPAA” → karta Kolektomia z wariantem IPAA; IRA niedostępne przy proktokolektomii
   let lbl=await search(w,'IPAA'); await toFrame(4);
@@ -77,7 +79,7 @@ const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,b
   ok(pressed()==='prokto|ipaa'&&disabled()==='ira','Proktokolektomia: '+pressed()+' wyłączone: '+disabled());
   ok(btn('zesp','ira').disabled&&btn('zesp','ira').title==='Brak takiego połączenia','IRA przy proktokolektomii nie jest wyszarzone');
   btn('zesp','ira').click(); await sleep(300); ok(vid()==='ipaa','kliknięcie wyszarzonej wartości zmieniło wariant');
-  await sleep(2200); ok(gc.pop()==='zabieg/ira/ipaa','ścieżka statystyk IPAA: '+gc);
+  await sleep(2200); ok(String(gc.pop()).replace(/^study\//,'')==='zabieg/ira/ipaa','ścieżka statystyk IPAA: '+gc);
   // zmiana zakresu: IPAA nie istnieje przy subtotalnej → najbliższa (IRA, remis z ileostomią — wcześniejsza na liście)
   await click(btn('zakres','sub')); ok(vid()==='ira'&&pressed()==='sub|ira'&&disabled()==='ipaa','Subtotalna po IPAA: '+vid()+' '+pressed()+' / '+disabled());
   await click(btn('zesp','endi')); ok(vid()==='stc'&&pressed()==='sub|endi','Subtotalna + ileostomia: '+vid());

@@ -8,7 +8,10 @@
 #    (adres IP ze stopki Web3Forms jest pomijany).
 # Każdy kod liczy się raz: ostatnie zgłoszenie (pole submitted) wygrywa. Kody sprawdzane ze skrótami w src/app/12-badanie-kody.js
 # (zgłoszenia z kodem spoza listy, np. testowe, są wykluczane); opcjonalnie codes.csv — liczba zaproszonych (kody z wpisaną osobą).
-# Obsługuje schemat 1 (pierwsza wersja: wszyscy oceniali 31 pozycji, status specjalista/rezydent) i 2 (wybór pozycji, role uczestników).
+# Obsługuje schemat 1 (pierwsza wersja: wszyscy oceniali 31 pozycji, status specjalista/rezydent), 2 (wybór pozycji, role uczestników)
+# i 3 (atlas v1.2.0: 45 pozycji). Wersje atlasu w badaniu analizuje się osobno (--wersja, domyślnie bieżąca v1.2.0): pozycje o tym samym id
+# mają w nich inny zakres (np. dg: w v1.1.0 resekcja dystalna, w v1.2.0 karta „Gastrektomia” z osiami), więc nie łączy się ich ocen.
+# Wersja odpowiedzi: version.base; schemat 1–2 bez niego = v1.1.0. Odpowiedzi z innej wersji są pomijane i liczone w raporcie.
 #
 # Dostęp: zaproszeni (kod z zaproszenia, sprawdzany ze skrótami) albo otwarty (kod E-… wyliczony w przeglądarce z e-maila; nie da się
 # go zweryfikować — przyjmowany, gdy ma właściwą postać). CVI domyślnie tylko z zaproszonych (--cvi-dostep wszyscy — także otwarci);
@@ -33,16 +36,17 @@
 #    ocena: > 0,74 doskonała, 0,60–0,74 dobra, 0,40–0,59 dostateczna, < 0,40 słaba. Polit DF, Beck CT, Owen SV. Res Nurs Health.
 #    2007;30(4):459-67 (PMID 17654487).
 #  - S-CVI/Ave = średnia I-CVI; S-CVI/UA = odsetek pozycji z I-CVI = 1 (zgodność wszystkich oceniających daną pozycję).
-#    Liczone dla pozycji z ≥ 1 oceniającym (oraz osobno: 29 operacji; pozycje z ≥ 3 oceniającymi).
+#    Liczone dla pozycji z ≥ 1 oceniającym (oraz osobno: same operacje — bez 2 modułów; pozycje z ≥ 3 oceniającymi).
 #  - SUS: (pozycje nieparzyste: x − 1) + (parzyste: 5 − x), suma × 2,5 (0–100); średnia, SD (próby), mediana, IQR (kwartyle metodą
 #    „inclusive”, jak statistics.quantiles); pozycje SUS osobno (odpowiedź 1–5 i wkład 0–4). Brooke J. SUS: a "quick and dirty" usability scale. 1996.
 #
-# Użycie: python3 tools/analiza_ankiety.py odpowiedzi/ [--out wyniki] [--codes codes.csv] [--pomin KOD1,KOD2] [--grupa-cvi chirurdzy] [--bez-weryfikacji]
+# Użycie: python3 tools/analiza_ankiety.py odpowiedzi/ [--wersja v1.2.0|v1.1.0] [--out wyniki] [--codes codes.csv] [--pomin KOD1,KOD2] [--grupa-cvi chirurdzy] [--bez-weryfikacji]
 import argparse, csv, email, email.policy, hashlib, html, json, mailbox, math, os, re, statistics, sys
 from collections import Counter, OrderedDict
 
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-ITEMS = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Resekcja dystalna', 'Distal gastrectomy'), ('tg', 'Gastrektomia całkowita', 'Total gastrectomy'),
+# v1.1.0 (schemat 1–2, pilotaż): 29 operacji + 2 moduły
+ITEMS_V110 = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Resekcja dystalna', 'Distal gastrectomy'), ('tg', 'Gastrektomia całkowita', 'Total gastrectomy'),
          ('gebp', 'Gastroenterostomia omijająca', 'Bypass gastroenterostomy'), ('sleeve', 'Rękawowa resekcja (sleeve)', 'Sleeve gastrectomy'),
          ('rygb', 'Bypass Roux-en-Y (RYGB)', 'Roux-en-Y bypass (RYGB)'), ('oagb', 'Bypass jednozespoleniowy (OAGB)', 'One-anastomosis bypass (OAGB)'),
          ('ds', 'Przełączenie dwunastnicze', 'Duodenal switch'), ('bpd', 'BPD (Scopinaro)', 'BPD (Scopinaro)'), ('whip', 'Whipple (klasyczny)', 'Whipple (classic)'),
@@ -55,8 +59,41 @@ ITEMS = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Resekcja dystalna
          ('zakres', 'Wybór zakresu resekcji', 'Choosing the extent of resection'), ('rh', 'Hemikolektomia prawa', 'Right hemicolectomy'),
          ('lh', 'Hemikolektomia lewa', 'Left hemicolectomy'), ('ar', 'Resekcja odbytnicy', 'Rectal resection'), ('ira', 'Kolektomia całkowita (IRA)', 'Total colectomy (IRA)'),
          ('ipaa', 'Zbiornik J (IPAA)', 'J-pouch (IPAA)'), ('hartmann', 'Hartmann', 'Hartmann'), ('ileo', 'Ileostomia', 'Ileostomy')]
+# v1.2.0 (schemat 3): 43 karty + 2 moduły, kolejność nawigacji — jak ST_IDS w src/app/12-badanie.js (tests/test_analiza.py sprawdza zgodność)
+ITEMS_V120 = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Gastrektomia', 'Gastrectomy'), ('gebp', 'Gastroenterostomia omijająca', 'Bypass gastroenterostomy'),
+              ('gstom', 'Gastrostomia', 'Gastrostomy'), ('sleeve', 'Rękawowa resekcja (sleeve)', 'Sleeve gastrectomy'), ('rygb', 'Bypass żołądkowy', 'Gastric bypass'),
+              ('ds', 'Dywersja żółciowo-trzustkowa', 'Biliopancreatic diversion'), ('chole', 'Cholecystektomia', 'Cholecystectomy'),
+              ('whip', 'Pankreatoduodenektomia', 'Pancreatoduodenectomy'), ('dp', 'Pankreatektomia dystalna', 'Distal pancreatectomy'),
+              ('hj', 'Zespolenie żółciowo-jelitowe', 'Biliary-enteric anastomosis'), ('drain', 'Operacje drenujące (Puestow, Frey)', 'Drainage procedures (Puestow, Frey)'),
+              ('liver', 'Anatomia wątroby', 'Liver anatomy'), ('lv-guz', 'Guz: zakres resekcji', 'Tumour: extent of resection'), ('lv-rh', 'Resekcja wątroby', 'Liver resection'),
+              ('sb', 'Resekcja jelita cienkiego', 'Small bowel resection'), ('witzel', 'Jejunostomia odżywcza (Witzel)', 'Feeding jejunostomy (Witzel)'),
+              ('zakres', 'Wybór zakresu resekcji', 'Choosing the extent of resection'), ('rh', 'Hemikolektomia prawa', 'Right hemicolectomy'),
+              ('sf', 'Resekcja zagięcia śledzionowego', 'Splenic flexure resection'), ('lh', 'Hemikolektomia lewa', 'Left hemicolectomy'), ('sig', 'Resekcja esicy', 'Sigmoid colectomy'),
+              ('ira', 'Kolektomia', 'Colectomy'), ('ar', 'Resekcja odbytnicy', 'Rectal resection'), ('apr', 'Amputacja brzuszno-kroczowa (APR)', 'Abdominoperineal resection (APR)'),
+              ('hartmann', 'Hartmann', 'Hartmann'), ('hrev', 'Odtworzenie ciągłości po Hartmannie', 'Hartmann reversal'), ('ileo', 'Ileostomia', 'Ileostomy'),
+              ('iclo', 'Zamknięcie ileostomii', 'Ileostomy closure'), ('appy', 'Appendektomia', 'Appendicectomy'), ('lich', 'Lichtenstein', 'Lichtenstein'), ('tapp', 'TAPP', 'TAPP'),
+              ('tep', 'TEP', 'TEP'), ('umb', 'Przepuklina pępkowa', 'Umbilical hernia'), ('tar', 'TAR (Novitsky)', 'TAR (Novitsky)'), ('acs', 'Ramirez (przednie)', 'Ramirez (anterior)'),
+              ('thyr', 'Tyreoidektomia', 'Thyroidectomy'), ('ptx', 'Paratyreoidektomia', 'Parathyroidectomy'), ('adr', 'Adrenalektomia', 'Adrenalectomy'),
+              ('bcs', 'Leczenie oszczędzające', 'Breast-conserving surgery'), ('mast', 'Mastektomia', 'Mastectomy'), ('ibr', 'Rekonstrukcja natychmiastowa', 'Immediate reconstruction'),
+              ('axilla', 'Operacje w pasze', 'Axillary surgery'), ('ktx', 'Przeszczepienie nerki', 'Kidney transplantation'), ('oltx', 'Przeszczepienie wątroby', 'Liver transplantation')]
+ITEMS_BY_BASE = OrderedDict([('v1.1.0', ITEMS_V110), ('v1.2.0', ITEMS_V120)])
+CURRENT_BASE = 'v1.2.0'
+ITEMS = ITEMS_V120          # lista bieżącej analizy (use_base)
 MODULES = {'liver', 'zakres'}
+
+
+def use_base(base):
+    """Lista pozycji dla wersji atlasu w badaniu."""
+    global ITEMS
+    ITEMS = ITEMS_BY_BASE[base]
+
+
+def base_of(p):
+    """Wersja atlasu, przy której wypełniono ankietę: version.base; schemat 1–2 bez niej — v1.1.0."""
+    b = (p.get('version') or {}).get('base')
+    return b if b in ITEMS_BY_BASE else ('v1.1.0' if (p.get('schema') or 1) <= 2 else str(b))
 FIELDS = OrderedDict([('colorectal', 'chirurgia kolorektalna'), ('upper', 'górny odcinek i bariatria'), ('hpb', 'HPB i transplantacja'),
+                      ('endocrine', 'chirurgia endokrynna'), ('breast', 'chirurgia piersi'), ('hernia', 'przepukliny i ściana brzucha'),  # od v1.2.0
                       ('general', 'chirurgia ogólna'), ('other', 'inna')])
 FIELD_ALL = re.compile(r'\s*(ka[zż]d[aąey]|wszystk\w*|r[oó][zż]n\w*|(chirurgia\s+)?og[oó]ln\w*|all|any|every\w*|various|mixed|general(\s+surgery)?)\s*[.!]?\s*', re.I)
 ROLES = OrderedDict([('surgeon', 'chirurg — specjalista'), ('resident', 'rezydent chirurgii'), ('physician', 'lekarz innej specjalności'),
@@ -432,8 +469,10 @@ def write_outputs(res, parts, out, meta):
     wcsv('zrozumialosc.csv', res['comprehension'])
     wcsv('komentarze.csv', res['comments'])
     n, P = len(parts), res['participants']
-    L = ['# SURGITOME-STUDY — wyniki ankiety', '',
+    L = ['# SURGITOME-STUDY — wyniki ankiety (atlas %s, %d pozycji)' % (meta.get('base', CURRENT_BASE), len(ITEMS)), '',
          'Zgłoszeń wczytanych: %d; po usunięciu duplikatów i wyborze ostatniego zgłoszenia każdego kodu — uczestnicy: **%d**.' % (meta['loaded'], n)]
+    if meta.get('other_versions'):
+        L.append('Zgłoszenia z innej wersji atlasu (analizowane osobno, --wersja): ' + ', '.join('%s: %d' % kv for kv in sorted(meta['other_versions'].items())) + '.')
     if meta.get('superseded'):
         L.append('Zgłoszenia zastąpione późniejszym tego samego kodu: %d.' % meta['superseded'])
     if meta.get('invalid'):
@@ -457,14 +496,14 @@ def write_outputs(res, parts, out, meta):
           '- dziedzina (chirurdzy): ' + counts([p for p in parts if role_of(p) in ('surgeon', 'resident')], 'field', FIELDS),
           '- lata od specjalizacji (chirurdzy specjaliści): ' + counts([p for p in parts if role_of(p) == 'surgeon'], 'yearsSinceSpec'),
           '- rok rezydentury: ' + counts([p for p in parts if role_of(p) == 'resident'], 'residentYear'),
-          '- resekcje przewodu pokarmowego rocznie (chirurdzy): ' + counts([p for p in parts if role_of(p) in ('surgeon', 'resident')], 'resectionsPerYear'),
+          ('- resekcje przewodu pokarmowego rocznie (chirurdzy): ' if ITEMS is ITEMS_V110 else '- operacje z atlasu rocznie, jako operator (chirurdzy): ') + counts([p for p in parts if role_of(p) in ('surgeon', 'resident')], 'resectionsPerYear'),
           '- specjalność (lekarze innych specjalności): ' + counts([p for p in parts if role_of(p) == 'physician'], 'specialty'),
           '- rok studiów: ' + counts([p for p in parts if role_of(p) == 'student'], 'studyYear'),
           '- zawód (inni profesjonaliści medyczni): ' + counts([p for p in parts if role_of(p) == 'professional'], 'profession'),
           '- wcześniej używał(a) SURGITOME: ' + counts(parts, 'usedBefore', {'True': 'tak', 'False': 'nie'}),
           '- język ankiety: ' + ', '.join('%s: %d' % kv for kv in Counter(p.get('lang') for p in parts).most_common()),
           '- urządzenie: ' + ', '.join('%s: %d' % kv for kv in Counter((p.get('device') or {}).get('type') for p in parts).most_common()),
-          '- wybrane pozycje (z 31): mediana %s; ocenione: mediana %s; zakończone wcześniej: %d' % (
+          '- wybrane pozycje (z ' + str(len(ITEMS)) + '): mediana %s; ocenione: mediana %s; zakończone wcześniej: %d' % (
               fmt(statistics.median([x['wybranych_pozycji'] for x in P]) if P else None, 0), fmt(statistics.median([x['ocenionych_pozycji'] for x in P]) if P else None, 0),
               sum(1 for x in P if x['zakonczyl_wczesniej'])),
           '- czas od zgody do wysłania [min]: mediana %s (IQR %s–%s); czas aktywny w atlasie [min]: mediana %s (IQR %s–%s)' % (
@@ -472,8 +511,8 @@ def write_outputs(res, parts, out, meta):
               fmt(res['time_active']['mediana'], 1), fmt(res['time_active']['q1'], 1), fmt(res['time_active']['q3'], 1)), '',
           '## Trafność treści (CVI)', '',
           'Grupa ekspercka: %s, dostęp: %s — uczestników: %d. Pozycje niewybrane i „poza moją dziedziną” nie wchodzą do mianownika.' % (', '.join(ROLES[r] for r in res['cvi_roles']), ' i '.join({'invited': 'z zaproszenia', 'open': 'otwarty'}[a] for a in res['cvi_access']), res['n_group']),
-          'S-CVI/Ave = %s, S-CVI/UA = %s (pozycje z ≥ 1 oceniającym: %d z 31).' % (fmt(res['scvi_all'][0], 3), fmt(res['scvi_all'][1], 3), res['scvi_all'][2]),
-          'Same operacje (29): S-CVI/Ave = %s, S-CVI/UA = %s. Pozycje z ≥ 3 oceniającymi (%d): S-CVI/Ave = %s, S-CVI/UA = %s.' % (
+          ('S-CVI/Ave = %s, S-CVI/UA = %s (pozycje z ≥ 1 oceniającym: %d z ' + str(len(ITEMS)) + ').') % (fmt(res['scvi_all'][0], 3), fmt(res['scvi_all'][1], 3), res['scvi_all'][2]),
+          ('Same operacje (' + str(sum(1 for i in ITEMS if i[0] not in MODULES)) + '): S-CVI/Ave = %s, S-CVI/UA = %s. Pozycje z ≥ 3 oceniającymi (%d): S-CVI/Ave = %s, S-CVI/UA = %s.') % (
               fmt(res['scvi_ops'][0], 3), fmt(res['scvi_ops'][1], 3), res['scvi_n3'][2], fmt(res['scvi_n3'][0], 3), fmt(res['scvi_n3'][1], 3)), '',
           '| # | Pozycja | N | 3–4 | I-CVI | k* | ocena k* | 1/2/3/4 | poza dziedz. | niewybrana | uwagi |', '|---|---|---|---|---|---|---|---|---|---|---|']
     for r in res['items']:
@@ -520,9 +559,13 @@ def main(argv=None):
     ap.add_argument('--grupa-cvi', default='chirurdzy', choices=sorted(CVI_GROUPS), help='grupa ekspercka dla CVI (domyślnie chirurdzy: specjaliści i rezydenci)')
     ap.add_argument('--cvi-dostep', default='zaproszeni', choices=['zaproszeni', 'wszyscy'], help='CVI tylko z zaproszonych (domyślnie) albo także z otwartego dostępu')
     ap.add_argument('--bez-weryfikacji', action='store_true', help='nie sprawdzaj kodów ze skrótami (tylko testy)')
+    ap.add_argument('--wersja', default=CURRENT_BASE, choices=list(ITEMS_BY_BASE), help='wersja atlasu w badaniu (domyślnie bieżąca; v1.1.0 = pilotaż, 31 pozycji)')
     a = ap.parse_args(argv)
+    use_base(a.wersja)
     entries = load_folder(a.folder)
-    meta = {'loaded': len(entries), 'invalid': set(), 'skipped': set()}
+    meta = {'loaded': len(entries), 'invalid': set(), 'skipped': set(), 'base': a.wersja,
+            'other_versions': Counter(base_of(p) for p, _, _ in entries if base_of(p) != a.wersja)}
+    entries = [e for e in entries if base_of(e[0]) == a.wersja]
     skip = {x.strip().upper() for x in a.pomin.split(',') if x.strip()}
     cfg = None if a.bez_weryfikacji else code_hashes(a.kody)
     keep = []
