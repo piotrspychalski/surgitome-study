@@ -2,11 +2,11 @@
 
 Research version of **SURGITOME**, the interactive schematic 3D atlas of postoperative gastrointestinal anatomy by Piotr Spychalski, MD, PhD (Department of Oncological, Transplant and General Surgery, Medical University of Gdańsk, Poland; ORCID [0000-0001-7111-4660](https://orcid.org/0000-0001-7111-4660)), with a built-in expert survey.
 
-- **Study:** https://piotrspychalski.github.io/surgitome-study/ — with a personal invitation link `?k=CODE`, or without an invitation using an e-mail address that the browser turns into a pseudonymous participant code (the address itself is not sent or stored).
-- **Main (updated) version:** https://piotrspychalski.github.io/surgitome/ · code: https://github.com/piotrspychalski/surgitome
+- **Study:** https://piotrspychalski.pl/surgitome/study/ — with a personal invitation link `?k=CODE`, or without an invitation using an e-mail address that the browser turns into a pseudonymous participant code (the address itself is not sent or stored).
+- **Main (updated) version:** https://piotrspychalski.pl/surgitome/ · code: https://github.com/piotrspychalski/surgitome
 - **How to cite SURGITOME:** Spychalski P. *SURGITOME: interactive 3D atlas of postoperative gastrointestinal anatomy* [software]. Zenodo; 2026. doi:[10.5281/zenodo.23185125](https://doi.org/10.5281/zenodo.23185125) (concept DOI). The atlas evaluated in this study is the code of SURGITOME v1.1.0 (`piotrspychalski/surgitome@063cf7c`, tag v1.1.0, doi:[10.5281/zenodo.23196737](https://doi.org/10.5281/zenodo.23196737)); every response records the commit SHA of this repository.
 
-This is a **frozen copy** for the study: changes in the main version are deliberately not carried over. Compared with the main version, the clinical-trial views (ETHOS, SCAR) and the “Report an issue” button are hidden (comments are collected by the survey).
+This is a **frozen copy** for the study: changes in the main version are deliberately not carried over. Compared with the main version, the clinical-trial views (ETHOS, SCAR) are hidden. The “Report an issue” button (available again since December 2026) sends error reports to the author marked “SURGITOME-STUDY”, with the build version; the assessment itself is collected by the survey. Until December 2026 the study was served at piotrspychalski.github.io/surgitome-study/ (later piotrspychalski.pl/surgitome-study/); old links, including invitation links `?k=CODE`, redirect to the current address.
 
 ## The survey
 
@@ -28,4 +28,4 @@ Code: MIT ([LICENSE](LICENSE)). 3D models, illustrations and texts: CC BY 4.0 ([
 
 ## SURGITOME-STUDY — wersja badawcza (PL)
 
-Wersja badawcza atlasu SURGITOME z wbudowaną ankietą ekspercką: ocena trafności anatomicznej 31 pozycji (29 operacji i 2 moduły dydaktyczne) oraz użyteczności (SUS). Zamrożona kopia — zmiany w wersji głównej nie są tu przenoszone. Wejście z osobistego linku `?k=KOD` albo bez zaproszenia — adresem e-mail, który przeglądarka zamienia na pseudonimowy kod (sam adres nie jest wysyłany ani zapisywany). Wersja główna: https://piotrspychalski.github.io/surgitome/. Dokumentacja: [docs/TECHNICAL.md](docs/TECHNICAL.md), wdrożenie: [WDROZENIE.md](WDROZENIE.md).
+Wersja badawcza atlasu SURGITOME z wbudowaną ankietą ekspercką: ocena trafności anatomicznej 31 pozycji (29 operacji i 2 moduły dydaktyczne) oraz użyteczności (SUS). Zamrożona kopia — zmiany w wersji głównej nie są tu przenoszone. Wejście z osobistego linku `?k=KOD` albo bez zaproszenia — adresem e-mail, który przeglądarka zamienia na pseudonimowy kod (sam adres nie jest wysyłany ani zapisywany). Adres: https://piotrspychalski.pl/surgitome/study/ (stare linki, także z kodem `?k=`, przekierowują). Wersja główna: https://piotrspychalski.pl/surgitome/. Dokumentacja: [docs/TECHNICAL.md](docs/TECHNICAL.md), wdrożenie: [WDROZENIE.md](WDROZENIE.md).

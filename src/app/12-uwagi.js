@@ -1,4 +1,6 @@
   /* ---------- zgłaszanie uwag: formularz → e-mail do autora (Web3Forms), kontekst: zabieg, wariant, kadr ----------
+     SURGITOME-STUDY: temat „SURGITOME-STUDY — uwaga: …” (automat uwag poprawia wtedy repozytorium surgitome-study, nie główną wersję)
+     i pole „Wersja STUDY” (sha kompilacji, jak w odpowiedziach z ankiety)
      klucz Web3Forms jest publiczny z założenia: pozwala wyłącznie wysyłać wiadomości na adres autora */
   var FB_URL = 'https://api.web3forms.com/submit', FB_KEY = 'fe2f2a94-ba69-47b4-8c24-65c63ec31d85', FB_MAIL = 'piotr.spychalski@gumed.edu.pl';
   function fbContext() {
@@ -6,7 +8,8 @@
     var wherePl = P.short + (multi ? ' — ' + V.vshort : '') + (fr.num ? ' · kadr ' + fr.num + ' (' + fr.short + ')' : '');
     var whereUi = tr(P.short) + (multi ? ' — ' + tr(V.vshort) : '') + (fr.num ? ' · ' + tr('Kadr ') + fr.num + ' (' + tr(fr.short) + ')' : '');
     return { wherePl: wherePl, whereUi: whereUi, ids: P.id + (multi ? ' / ' + V.id : '') + (fr.k ? ' / ' + fr.k : ''),
-      lang: LANG, device: (MOBILE ? 'telefon' : 'komputer') + ', ' + window.innerWidth + '×' + window.innerHeight, url: location.href, time: new Date().toISOString() };
+      lang: LANG, device: (MOBILE ? 'telefon' : 'komputer') + ', ' + window.innerWidth + '×' + window.innerHeight, url: location.href, time: new Date().toISOString(),
+      ver: (typeof STUDY_BASE !== 'undefined' ? STUDY_BASE : '') + ' / ' + (typeof STUDY_SHA !== 'undefined' ? String(STUDY_SHA).slice(0, 12) : '') };
   }
   function fbStatus(text, cls, link) {
     var st = $('fbStatus'); st.className = 'fbstatus' + (cls ? ' ' + cls : ''); st.textContent = text;
@@ -17,8 +20,8 @@
     if (on) { $('fbCtx').textContent = fbContext().whereUi; fbStatus(''); $('fbSend').disabled = false; setTimeout(function () { $('fbMsg').focus(); }, 0); }
   }
   function fbMailto(msg, c) {
-    var body = msg + '\n\n— ' + c.wherePl + '\n' + c.ids + ' · ' + c.lang + ' · ' + c.device + '\n' + c.url;
-    return 'mailto:' + FB_MAIL + '?subject=' + encodeURIComponent('SURGITOME — uwaga: ' + c.wherePl) + '&body=' + encodeURIComponent(body);
+    var body = msg + '\n\n— ' + c.wherePl + '\n' + c.ids + ' · ' + c.lang + ' · ' + c.device + '\n' + c.url + '\nSURGITOME-STUDY ' + c.ver;
+    return 'mailto:' + FB_MAIL + '?subject=' + encodeURIComponent('SURGITOME-STUDY — uwaga: ' + c.wherePl) + '&body=' + encodeURIComponent(body);
   }
   $('fbBtn').onclick = function () { fbShow(true); };
   $('fbClose').onclick = $('fbCancel').onclick = function () { fbShow(false); };
@@ -28,8 +31,8 @@
     var msg = $('fbMsg').value.trim(), mail = $('fbMail').value.trim(), c = fbContext();
     if (!msg) { fbStatus(tr('Wpisz treść uwagi.'), 'err'); $('fbMsg').focus(); return; }
     if ($('fbHoney').value) { fbStatus(tr('Dziękuję — uwaga wysłana.'), 'ok'); return; } // pułapka na boty
-    var data = { access_key: FB_KEY, subject: 'SURGITOME — uwaga: ' + c.wherePl, from_name: 'SURGITOME', botcheck: false,
-      'Uwaga': msg, 'Zabieg / wariant / kadr': c.wherePl, 'Identyfikatory': c.ids, 'Język': c.lang, 'Urządzenie': c.device, 'Adres strony': c.url, 'Czas (UTC)': c.time };
+    var data = { access_key: FB_KEY, subject: 'SURGITOME-STUDY — uwaga: ' + c.wherePl, from_name: 'SURGITOME-STUDY', botcheck: false,
+      'Uwaga': msg, 'Zabieg / wariant / kadr': c.wherePl, 'Identyfikatory': c.ids, 'Język': c.lang, 'Urządzenie': c.device, 'Adres strony': c.url, 'Wersja STUDY': c.ver, 'Czas (UTC)': c.time };
     if (mail) { data.email = mail; data.replyto = mail; }
     $('fbSend').disabled = true; fbStatus(tr('Wysyłanie…'));
     // błąd: komunikat serwisu i zapasowy link do programu pocztowego

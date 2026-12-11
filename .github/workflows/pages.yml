@@ -1,5 +1,8 @@
-# Składanie, testy i publikacja SURGITOME-STUDY na GitHub Pages przy każdej zmianie w gałęzi main (sha commitu trafia do odpowiedzi: GITHUB_SHA)
-name: SURGITOME-STUDY — build, testy, publikacja
+# SURGITOME-STUDY: składanie i testy przy każdej zmianie w gałęzi main (sha commitu trafia do odpowiedzi: GITHUB_SHA).
+# Od 12.2026 samą stronę badania publikuje repozytorium głównej wersji pod https://piotrspychalski.pl/surgitome/study/
+# (krok „SURGITOME-STUDY” w piotrspychalski/surgitome/.github/workflows/pages.yml); tutaj na Pages trafia tylko
+# przekierowanie z dawnego adresu /surgitome-study/ (folder przekierowanie/, zachowuje ?k=KOD). Opis: WDROZENIE.md.
+name: SURGITOME-STUDY — build, testy, przekierowanie
 on:
   push: { branches: [main] }
   workflow_dispatch:
@@ -22,7 +25,7 @@ jobs:
           node tests/ui_32.js mobile | tail -1 | grep -q 'errors \[\]' || { echo "BŁĄD: ui_32 mobile"; exit 1; }
           python3 tests/test_analiza.py | tail -1 | grep -q 'errors \[\]' || { echo "BŁĄD: test_analiza.py"; exit 1; }
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
+        with: { path: przekierowanie }
   deploy:
     needs: build
     runs-on: ubuntu-latest

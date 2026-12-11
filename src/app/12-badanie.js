@@ -366,7 +366,7 @@
     };
     box.appendChild(g);
     var pub = E('p', 'stfine'); pub.appendChild(document.createTextNode(T('gatePublic') + ' '));
-    var a = E('a', '', 'piotrspychalski.github.io/surgitome'); a.href = 'https://piotrspychalski.github.io/surgitome/'; pub.appendChild(a); box.appendChild(pub);
+    var a = E('a', '', 'piotrspychalski.pl/surgitome'); a.href = 'https://piotrspychalski.pl/surgitome/'; pub.appendChild(a); box.appendChild(pub);
     stContact(box);
   }
 

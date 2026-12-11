@@ -12,7 +12,7 @@ CSV = os.path.join(R, 'codes.csv')
 JS = os.path.join(R, 'src', 'app', '12-badanie-kody.js')
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # 32 znaki: bez 0, O, 1, I
 LEN, ITER = 6, 100000
-URL = 'https://piotrspychalski.github.io/surgitome-study/?k='
+URL = 'https://piotrspychalski.pl/surgitome/study/?k='
 
 
 def code_hash(code, salt, it=ITER):

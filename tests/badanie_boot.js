@@ -18,7 +18,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // o: { fresh: bez znaczników surgitome-intro/-tour (pierwsze wejście na urządzeniu), k: kod w adresie (null = bez ?k), store: {klucz: wartość} localStorage, session: {…} sessionStorage, mobile, langs, fetch: 'ok'|'fail'|'net', noCrypto, url }
 function boot(o){
   o=o||{}; const errs=[], fetches=[];
-  const url=o.url||('https://x.test/surgitome-study/'+(o.k!=null?'?k='+encodeURIComponent(o.k):''));
+  const url=o.url||('https://x.test/surgitome/study/'+(o.k!=null?'?k='+encodeURIComponent(o.k):''));
   const dom=new JSDOM(HTML,{runScripts:'outside-only',pretendToBeVisual:true,url}); const w=dom.window;
   const langs=o.langs||['pl-PL'];
   Object.defineProperty(w.navigator,'languages',{value:langs}); Object.defineProperty(w.navigator,'language',{value:langs[0]});

@@ -37,11 +37,14 @@ const key=(k,el)=>(el||w.document).dispatchEvent(new w.KeyboardEvent('keydown',{
   const b=sent[0]&&sent[0].body; console.log('wysłano do:',sent[0]&&sent[0].url,'| temat:',b&&b.subject,'| pola:',b&&Object.keys(b).join(', '));
   ok(sent[0]&&sent[0].url==='https://api.web3forms.com/submit'&&b.access_key==='fe2f2a94-ba69-47b4-8c24-65c63ec31d85'&&b.replyto==='czytelnik@example.com','zły adres wysyłki lub klucz');
   ok(b&&b['Uwaga']==='Test: kolor krezki za jasny'&&b.email==='czytelnik@example.com'&&/rh-ext/.test(b['Identyfikatory'])&&/kadr 3/.test(b['Zabieg / wariant / kadr']),'brak treści lub kontekstu w wiadomości');
+  // SURGITOME-STUDY: własny temat (automat uwag kieruje poprawkę do repozytorium surgitome-study) i wersja kompilacji
+  ok(b&&/^SURGITOME-STUDY — uwaga: Hemikolektomia prawa/.test(b.subject)&&b.from_name==='SURGITOME-STUDY','temat uwagi STUDY: '+(b&&b.subject));
+  ok(b&&/^v1\.1\.0 \/ \S+$/.test(b['Wersja STUDY']||''),'brak wersji STUDY w uwadze: '+(b&&b['Wersja STUDY']));
   ok(/Dziękuję/.test($('fbStatus').textContent),'brak potwierdzenia wysyłki'); await sleep(1900); ok($('fb').hidden,'formularz nie zamyka się po wysłaniu');
   // błąd sieci → link do programu pocztowego
   mode='fail'; $('fbBtn').click(); $('fbMsg').value='Druga uwaga'; $('fbForm').dispatchEvent(new w.Event('submit',{cancelable:true})); await sleep(80);
   const a=$('fbStatus').querySelector('a'); console.log('po błędzie:',$('fbStatus').textContent.slice(0,60),'|',a&&a.href.slice(0,70));
-  ok(a&&/^mailto:piotr\.spychalski@gumed\.edu\.pl\?subject=/.test(a.href)&&/Druga%20uwaga/.test(a.href),'brak zapasowego linku mailto');
+  ok(a&&/^mailto:piotr\.spychalski@gumed\.edu\.pl\?subject=SURGITOME-STUDY%20%E2%80%94%20uwaga/.test(a.href)&&/Druga%20uwaga/.test(a.href),'brak zapasowego linku mailto (z tematem STUDY)');
   mode='err'; w.fetch=(url,opt)=>Promise.resolve({ok:false,json:()=>Promise.resolve({success:false,message:'Invalid access key'})});
   $('fbForm').dispatchEvent(new w.Event('submit',{cancelable:true})); await sleep(80);
   console.log('błąd serwisu:',$('fbStatus').textContent.slice(0,70)); ok(/Invalid access key/.test($('fbStatus').textContent)&&$('fbStatus').querySelector('a'),'brak komunikatu serwisu przy błędzie');

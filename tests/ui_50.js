@@ -16,7 +16,7 @@ const gateMsg=b=>{ const e=b.$('stGateMsg'); return e?e.textContent:''; };
   ok(b.$('stOv').parentElement===b.D.body&&b.$('stRate').parentElement===b.$('main')&&b.$('stBar').parentElement===b.$('app'),'ekran ankiety / panel oceny / pasek w złym miejscu drzewa DOM');
   ok(!b.D.documentElement.classList.contains('stov'),'pod ekranem zaproszenia (bez sesji) wstrzymane renderowanie 3D'); ok(b.$('tour').hidden,'bez kodu: samouczek pokazany');
   ok(b.D.querySelector('#stOv a[href="mailto:piotr.spychalski@gumed.edu.pl"]'),'bez kodu: brak kontaktu');
-  ok(b.w.getComputedStyle(b.$('fbBtn')).display==='none','przycisk „Zgłoś uwagę” widoczny');
+  ok(b.w.getComputedStyle(b.$('fbBtn')).display!=='none','przycisk „Zgłoś uwagę” ukryty (od 12.2026 dostępny w STUDY)');
   const cap0=b.$('capTitle').textContent; b.D.dispatchEvent(new b.w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); await sleep(500);
   ok(b.$('capTitle').textContent===cap0,'strzałka przewija kadr pod ekranem zaproszenia');
   b.D.querySelector('#stOv .stlang').click(); await sleep(50);
@@ -50,10 +50,10 @@ const gateMsg=b=>{ const e=b.$('stGateMsg'); return e?e.textContent:''; };
   // 5. przeglądarka bez WebCrypto
   b=boot({k:TEST_CODE,noCrypto:true,store:{}}); await sleep(400);
   ok(/cannot verify/.test(gateMsg(b)),'brak WebCrypto: '+gateMsg(b));
-  // 6. GoatCounter (tylko *.github.io): ścieżka bez parametrów adresu, zdarzenia zabiegów z przedrostkiem study/
+  // 6. GoatCounter (tylko strona publiczna: piotrspychalski.pl, *.github.io): ścieżka bez parametrów adresu, zdarzenia zabiegów z przedrostkiem study/
   const gcScript=[...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>/location.hostname/.test(s)&&/gc.zgo.at/.test(s));
-  b=boot({url:'https://piotrspychalski.github.io/surgitome-study/?k='+TEST_CODE,store:{}}); b.w.eval(gcScript); await sleep(600);
-  ok(b.w.goatcounter&&b.w.goatcounter.path('/surgitome-study/?k=ABC&x=1')==='/surgitome-study/','GoatCounter: ścieżka z parametrami');
+  b=boot({url:'https://piotrspychalski.pl/surgitome/study/?k='+TEST_CODE,store:{}}); b.w.eval(gcScript); await sleep(600);
+  ok(b.w.goatcounter&&b.w.goatcounter.path('/surgitome/study/?k=ABC&x=1')==='/surgitome/study/','GoatCounter: ścieżka z parametrami');
   ok(b.w.location.search==='','kod w adresie przed wczytaniem GoatCountera');
   ok(/'study\/zabieg\/'/.test(HTML),'zdarzenia zabiegów bez przedrostka study/');
   // 7. bez badań ETHOS/SCAR
