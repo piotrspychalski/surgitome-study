@@ -1,5 +1,5 @@
 /* =====================================================================
-   SURGITOME-STUDY: bez kategorii „Badania” (ETHOS, SCAR) — nie ma ich w nawigacji, wyszukiwarce, ulubionych ani w „Źródłach”.
+   SURGITOME-STUDY (plik na końcu src/core, po wszystkich kategoriach): bez kategorii „Badania” (ETHOS, SCAR) — nie ma ich w nawigacji, wyszukiwarce, ulubionych ani w „Źródłach”.
    Ocena ekspercka obejmuje 31 pozycji z ANAT.PROCS (29 zabiegów + slajdy „Anatomia wątroby” i „Wybór zakresu resekcji”).
    ===================================================================== */
 (function (root) {

@@ -23,7 +23,7 @@ const key=(k,el)=>(el||w.document).dispatchEvent(new w.KeyboardEvent('keydown',{
   ok(!!$('fbBtn'),'brak przycisku uwag'); $('fbBtn').click(); await sleep(50);
   ok(!$('fb').hidden,'formularz się nie otwiera');
   console.log('kontekst:',$('fbCtx').textContent);
-  ok(/Hemikolektomia prawa — Poszerzona — izoperystaltyczne · Kadr 3/.test($('fbCtx').textContent),'zły kontekst w formularzu');
+  ok(/Hemikolektomia prawa — Poszerzona, izoperystaltyczne · Kadr 3/.test($('fbCtx').textContent),'zły kontekst w formularzu');
   // klawisze podczas pisania nie działają jak skróty
   const fav0=w.localStorage.getItem('surgitome-fav'), fr0=w.__sgTest.state().frame;
   $('fbMsg').focus(); key('f',$('fbMsg')); key('ArrowRight',$('fbMsg')); await sleep(50);

@@ -2,7 +2,7 @@
   "name": "surgitome",
   "version": "1.1.0",
   "private": true,
-  "description": "SURGITOME — interactive 3D postoperative gastrointestinal anatomy by Piotr Spychalski, MD, PhD (colorectal surgeon, Medical University of Gdańsk)",
+  "description": "SURGITOME — interactive 3D postoperative anatomy by Piotr Spychalski, MD, PhD (colorectal surgeon, Medical University of Gdańsk)",
   "author": "Piotr Spychalski, MD, PhD <piotr.spychalski@gumed.edu.pl> (Medical University of Gdańsk)",
   "scripts": {
     "build": "node build.js",

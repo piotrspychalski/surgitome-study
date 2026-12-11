@@ -25,11 +25,16 @@ const linked=li=>li.className==='rbook'||[...li.querySelectorAll('a')].some(a=>/
   let n=0, minN=99, total=0;
   for(const c of [...D.querySelectorAll('#cats .cat')].filter(b=>!/Ulubione/.test(b.textContent))){
     c.click(); await sleep(30);
+    const subs=D.getElementById('subs'), sn=subs.hidden?1:subs.querySelectorAll('.sub').length;   // podgrupy (np. jelito grube): każda po kolei
+    for(let si=0; si<sn; si++){ if(!subs.hidden){ subs.querySelectorAll('.sub')[si].click(); await sleep(30); }
     for(let ti=0; ti<D.querySelectorAll('#tabs .tab').length; ti++){
       D.querySelectorAll('#tabs .tab')[ti].click(); await sleep(30);
-      const vb=[...D.querySelectorAll('#variants .vbtn')], vn=Math.max(1,vb.length);
+      // karta z osiami wariantów: każdy wariant wybierany przyciskami jego wartości na osiach (przycisków jest inna liczba niż wariantów)
+      const S_=w.__sgTest.state(), PR=w.ANAT.PROCS[S_.an], vb=[...D.querySelectorAll('#variants .vbtn')], vn=PR.axes?PR.variants.length:Math.max(1,vb.length);
       for(let vi=0; vi<vn; vi++){
-        if(vb.length){ D.querySelectorAll('#variants .vbtn')[vi].click(); await sleep(30); }
+        if(PR.axes){ const V=PR.variants[vi]; for(const a of PR.axes){ const val=(V.ax||{})[a.id]; if(val===undefined) continue; const b=D.querySelector('#variants .vbtn[data-ax="'+a.id+'"][data-val="'+val+'"]'); if(b&&b.getAttribute('aria-pressed')!=='true'){ b.click(); await sleep(30); } }
+          ok((S_.vi||0)===vi,'wariant '+V.id+' nieosiągalny przyciskami osi'); }
+        else if(vb.length){ D.querySelectorAll('#variants .vbtn')[vi].click(); await sleep(30); }
         const st=w.__sgTest.state(), L=refs(), who=c.textContent+' / '+D.getElementById('pTitle').textContent+' #'+vi;
         ok(!D.getElementById('pRefs').hidden && L.length>=2,'za mało piśmiennictwa: '+who+' ('+L.length+')');
         ok(L.every(linked),'pozycja bez odnośnika: '+who);
@@ -37,6 +42,7 @@ const linked=li=>li.className==='rbook'||[...li.querySelectorAll('a')].some(a=>/
         ok(D.getElementById('pRefsN').textContent==='('+L.length+')','licznik pozycji: '+who);
         n++; total+=L.length; minN=Math.min(minN,L.length);
       }
+    }
     }
   }
   console.log('zabiegów i wariantów:',n,'| pozycji łącznie:',total,'| najmniej w jednym:',minN);
@@ -69,7 +75,7 @@ const linked=li=>li.className==='rbook'||[...li.querySelectorAll('a')].some(a=>/
   ok(D.getElementById('bib').hidden,'klik w tło nie zamyka okna');
   // 4. dane: każdy klucz piśmiennictwa to istniejący zabieg lub wariant, każda pozycja ma PMID, DOI albo URL
   if(!A.BIB){ fails.push("brak ANAT.BIB"); console.log("errors",JSON.stringify(errs.concat(fails))); process.exit(0); }
-  const ids=new Set(['_tools']); A.PROCS.forEach(p=>{ids.add(p.id); p.variants.forEach(v=>ids.add(v.id));});
+  const ids=new Set(['_tools']); A.PROCS.forEach(p=>{ids.add(p.id); p.variants.forEach(v=>{ids.add(v.id); if(v.base) ids.add(v.base);});});   // v.base — klucz dawnej karty wariantu (karta scalona)
   ok(Object.keys(A.BIB.P).every(k=>ids.has(k)),'nieznane id w ANAT.BIB.P: '+Object.keys(A.BIB.P).filter(k=>!ids.has(k)).join(', '));
   ok(Object.values(A.BIB.P).every(l=>l.every(x=>A.BIB.R[x[0]])),'odwołanie do nieistniejącej pozycji');
   ok(Object.values(A.BIB.R).every(r=>r.pmid||r.doi||r.url||r.book),'pozycja bez PMID, DOI i URL');

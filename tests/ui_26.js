@@ -12,7 +12,7 @@ const sc=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]); w.eva
 const $=id=>w.document.getElementById(id); const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{ await sleep(300);
   [...$('cats').children].find(b=>b.textContent==='Żołądek').click(); await sleep(400);
-  [...$('cats').children].find(b=>b.textContent==='Bariatria').click(); await sleep(400); [...$('tabs').children].find(b=>b.textContent.startsWith('Bypass Roux')).click(); await sleep(500);
+  [...$('cats').children].find(b=>b.textContent==='Bariatria').click(); await sleep(400); [...$('tabs').children].find(b=>b.textContent.startsWith('Bypass żołądkowy')).click(); await sleep(500);
   const st=$('strip').querySelectorAll('.step'); [...st].find(s=>s.textContent.includes('Endoskopia')).click(); await sleep(150);
   $('scrub').value='300'; $('scrub').dispatchEvent(new w.Event('input')); // za wcześnie: trasa jeszcze się buduje — nie może być błędu
   await sleep(900);

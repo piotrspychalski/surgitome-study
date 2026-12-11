@@ -18,14 +18,22 @@ const bad=new Map();
   if(LANG==='en'){ $('btnLang').click(); await sleep(50); }
   let n=0;
   for(const cat of [...$('cats').children]){ cat.click(); await sleep(250);
+   // podgrupy zabiegów (np. jelito grube): pasek pokazuje tylko jedną naraz — przejść przez wszystkie
+   const nSub=$('subs').hidden?1:Math.max(1,$('subs').children.length);
+   for(let si=0;si<nSub;si++){ if(!$('subs').hidden && $('subs').children[si]){ $('subs').children[si].click(); await sleep(250); }
     for(const tab of [...$('tabs').children]){ tab.click(); await sleep(350);
-      const vbs=[...$('variants').querySelectorAll('.vbtn')]; const nv=Math.max(1,vbs.length);
-      for(let v=0;v<nv;v++){ if(vbs.length){ $('variants').querySelectorAll('.vbtn')[v].click(); await sleep(300); }
+      // karta z osiami wariantów (docs/TECHNICAL.md „Osie wariantów”): przejście przez każdy wariant — kliknięcie jego wartości na kolejnych osiach
+      // (liczba przycisków ≠ liczba wariantów, a oś „nie dotyczy” znika z paska); karta bez osi — kolejne przyciski jak dotąd
+      const S_=w.__sgTest.state(), PR=w.ANAT.PROCS[S_.an], vbs=[...$('variants').querySelectorAll('.vbtn')]; const nv=PR.axes?PR.variants.length:Math.max(1,vbs.length);
+      for(let v=0;v<nv;v++){
+        if(PR.axes){ const V=PR.variants[v]; for(const a of PR.axes){ const val=(V.ax||{})[a.id]; if(val===undefined) continue; const b=$('variants').querySelector('.vbtn[data-ax="'+a.id+'"][data-val="'+val+'"]'); if(b&&b.getAttribute('aria-pressed')!=='true'){ b.click(); await sleep(300); } }
+          if((S_.vi||0)!==v){ w.__sgTest.open(S_.an,v,0); await sleep(300); } }
+        else if(vbs.length){ $('variants').querySelectorAll('.vbtn')[v].click(); await sleep(300); }
         const st=[...$('strip').querySelectorAll('.step')];
         for(let f=0;f<st.length;f++){ $('strip').querySelectorAll('.step')[f].click(); await sleep(f===5?500:220); n++;
           if(LANG==='en'){ const sel=['#capTitle','#capText','#hudTitle','#hudNote','#labels','#pBody','#tabs','#variants','#strip','#mFrameTxt','#mProcName','#choice','#ctPanel'];
             for(const s of sel){ const el=w.document.querySelector(s); if(!el) continue; const walker=w.document.createTreeWalker(el,4); let t; while((t=walker.nextNode())){ const x=t.textContent.trim(); if(x && PL.test(x)) bad.set(x.slice(0,90),(tab.textContent+'/'+f)); } } }
-        } } } }
+        } } } } }
   console.log((MOB?'telefon':'komputer'),LANG,'| kadrów:',n,'| błędy:',errs.length,[...new Set(errs)].slice(0,4),'| ostrzeżenia:',[...new Set(warns)].slice(0,5));
   if(LANG==='en') console.log('Polskie teksty w EN:',bad.size,[...bad.entries()].slice(0,25));
   process.exit(0); })();

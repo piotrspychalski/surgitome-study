@@ -22,7 +22,7 @@ const touch=(el,type,x,y)=>{ const e=new w.Event(type,{bubbles:true,cancelable:t
   $('mMenuBtn').click(); console.log('menu otwarte:',!$('mMenu').hidden,'| sekcje:',[...$('mMenuBody').querySelectorAll('h4')].map(h=>h.textContent).join(', '));
   [...$('mMenuBody').querySelectorAll('.mchip')].find(b=>b.textContent==='Żołądek').click(); await sleep(700);
   console.log('zabiegi w menu:',[...$('mMenuBody').querySelectorAll('.mrow')[1].children].map(b=>b.textContent).join(' | '));
-  [...$('mMenuBody').querySelectorAll('.mchip')].find(b=>b.textContent==='Resekcja dystalna').click(); await sleep(700);
+  [...$('mMenuBody').querySelectorAll('.mchip')].find(b=>b.textContent==='Gastrektomia').click(); await sleep(700);
   console.log('po wyborze: menu zamknięte:',$('mMenu').hidden,'| pasek:',$('mProcName').textContent);
   $('mMenuBtn').click(); [...$('mMenuBody').querySelectorAll('.mchip')].find(b=>b.textContent==='Roux-en-Y').click(); await sleep(800);
   console.log('wariant:',$('mProcName').textContent);

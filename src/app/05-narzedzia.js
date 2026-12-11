@@ -59,11 +59,27 @@
     var shaft = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 80, 0.42, 12, false)), mDark);
     grp.add(shaft);
     var mats = [mBody, mDark, mFace];
-    var anvilStart = face.clone().addScaledVector(dir, 1.5), anvilDock = face.clone().addScaledVector(dir, 0.28);
+    // d.extract (wydobycie, 04-jelito-grube colonExtract): przed zespoleniem kowadełko wchodzi do światła wydobytego końca okrężnicy na szwie kapciuchowym
+    // i porusza się z nim przy odkładaniu do jamy brzusznej; w zespoleniu startuje z tego samego miejsca (koniec okrężnicy + kIn wzdłuż dir)
+    var X = d.extract, kIn = X ? X.kIn : 0;
+    var anvilStart = X ? new V3().fromArray(d.anvil).addScaledVector(dir, kIn) : face.clone().addScaledVector(dir, 1.5), anvilDock = face.clone().addScaledVector(dir, 0.28);
     var down = new V3().fromArray(d.path[d.path.length - 1]).sub(face).normalize();
     var el = mkLabel('Stapler okrężny (typu EEA)', '', '#aeb6be', 'seg'), el2 = mkLabel('Kowadełko', '', '#4a525a', 'seg');
-    return { d: d, grp: grp, overlay: true, mats: mats, el: el, el2: el2,
+    var pg = null, purse = null, knot = null, mPurse = null, labels = [], NP = 240, shaftL = 1, Y = new V3(0, 1, 0);
+    if (X) {
+      mPurse = track(new THREE.MeshStandardMaterial({ color: '#7b4fd0', roughness: 0.5, transparent: true }));
+      var pp = []; for (var i = 0; i < NP; i++) { var th = i / NP * Math.PI * 2; pp.push(new V3(Math.cos(th), 0.14 * Math.sin(th * 12), Math.sin(th))); }
+      purse = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pp, true), NP, 0.05, 6, true)), mPurse);
+      var kg = track(new THREE.TorusGeometry(0.3, 0.075, 8, 24)); kg.rotateX(Math.PI / 2);
+      knot = new THREE.Mesh(kg, mPurse);
+      pg = new THREE.Group(); pg.add(purse, knot); grp.add(pg);
+      labels.push({ el: mkLabel('Szew kapciuchowy', '', '#7b4fd0', 'seg'), anchor: null, alpha: 0 });
+    }
+    function setShaft(L) { if (Math.abs(L - shaftL) < 1e-3) return; shaftL = L; aShaft.scale.y = L; aShaft.position.y = -L / 2; }
+    return { d: d, grp: grp, overlay: true, mats: mats, el: el, el2: el2, labels: labels,
       update: function (m) {
+        if (X && m > X.w[0] && m <= d.w[0]) { this.pre(m); return; }
+        if (X) { head.visible = true; shaft.visible = true; pg.visible = false; labels[0].alpha = 0; }
         var tau = (m - d.w[0]) / (d.w[1] - d.w[0]), on = tau > 0 && tau < 1;
         grp.visible = on; this.alpha = on ? 1 : 0; if (!on) return;
         var ins = 0, tro = 0, dock = 0, out = 0, fade = 1;
@@ -72,13 +88,74 @@
         dock = sm((tau - 0.34) / 0.16);
         if (tau > 0.72) { out = sm((tau - 0.72) / 0.28); fade = 1 - sm((tau - 0.86) / 0.14); }
         var off = down.clone().multiplyScalar(4 * ins + 4 * out);
-        head.position.copy(face).add(off); grp.children.forEach(function (ch) { if (ch !== head && ch !== anv) ch.position.copy(off); });
+        head.position.copy(face).add(off); grp.children.forEach(function (ch) { if (ch !== head && ch !== anv && ch !== pg) ch.position.copy(off); });
         trocG.scale.set(1, Math.max(0.01, tro * (1 - dock * 0.7)), 1);
         var ap = anvilStart.clone().lerp(anvilDock, dock); if (tau > 0.72) ap = anvilDock.clone().add(off);
-        anv.position.copy(ap); anv.visible = tau > 0.12;
+        anv.position.copy(ap); anv.visible = X ? true : tau > 0.12; anv.quaternion.copy(hq);
+        if (X) setShaft(this.carryL + (1 - this.carryL) * dock);
         var flash = tau > 0.5 && tau < 0.6 ? 0.55 : 0; mBody.emissive.setScalar(flash);
         mats.forEach(function (mm) { mm.opacity = fade; });
         this.alpha = fade; this.anchor = face.clone().add(off).addScaledVector(down, 2.2); this.anchor2 = ap.clone().addScaledVector(dir, 1.0);
+      },
+      carryL: 1,
+      // przed zespoleniem (d.extract): szew kapciuchowy na brzegu wydobytego końca, kowadełko do światła, zawiązanie; potem kowadełko na końcu okrężnicy
+      pre: function (m) {
+        var o = M.byId[X.obj], st = o && o.st;
+        grp.visible = !!st; this.alpha = st ? 1 : 0; if (!st) return;
+        head.visible = false; shaft.visible = false; pg.visible = true; mats.forEach(function (mm) { mm.opacity = 1; }); mBody.emissive.setScalar(0);
+        var t0 = X.w[0], uS = clamp01((m - t0) / 0.15), uA = sm((m - t0 - 0.15) / 0.13), uT = sm((m - t0 - 0.28) / 0.09);
+        var P = st.curve.getPointAt(1), T = st.curve.getTangentAt(1).normalize(), R = st.r(1), L = kIn + R * 0.95 + 0.45;
+        this.carryL = L; setShaft(L);
+        var q = new THREE.Quaternion().setFromUnitVectors(Y, T);
+        pg.quaternion.copy(q); pg.position.copy(P).addScaledVector(T, -0.3 + (R * 0.92 + 0.3) * uT);
+        var rr = (R + 0.1) * (1 - uT) + 0.3 * uT; purse.scale.set(rr, 1, rr);
+        purse.visible = uS > 0 && uT < 0.9; purse.geometry.setDrawRange(0, Math.round(uS * NP) * 36); knot.visible = uT > 0.6;
+        anv.visible = m > t0 + 0.12; anv.quaternion.setFromUnitVectors(Y, T.clone().negate());
+        anv.position.copy(P).addScaledVector(T, 3.2 * (1 - uA) - kIn * uA);
+        this.anchor = null; this.anchor2 = anv.visible ? anv.position.clone().addScaledVector(T, 1.4) : null;
+        labels[0].anchor = pg.position.clone().addScaledVector(new V3(1, 0.4, 0.3).normalize(), R + 0.6); labels[0].alpha = uS > 0 && uT < 1 ? 1 : 0;
+      } };
+  }
+
+  /* ---------- osłona rany (d.type 'oslona'): pierścień w cięciu Pfannenstiela, przez który wydobywa się koniec okrężnicy (colonExtract) ---------- */
+  function makeOslona(d) {
+    var n = new V3().fromArray(d.n).normalize(), c = new V3().fromArray(d.c);
+    var mat = track(new THREE.MeshStandardMaterial({ color: '#4fa9c4', roughness: 0.35, transparent: true, opacity: 0.85 }));
+    var ring = new THREE.Mesh(track(new THREE.TorusGeometry(1, 0.16, 10, 48)), mat); ring.scale.set(d.rx, d.ry, 1);
+    var grp = new THREE.Group(); grp.add(ring); grp.position.copy(c).addScaledVector(n, 0.05);
+    grp.quaternion.setFromUnitVectors(new V3(0, 0, 1), n);
+    var el = mkLabel('Osłona rany', '', '#4fa9c4', 'seg');
+    return { d: d, grp: grp, overlay: false, el: el,
+      update: function (m) {
+        var tau = (m - d.w[0]) / (d.w[1] - d.w[0]), on = tau > 0 && tau < 1, fade = on ? sm(tau / 0.05) * (1 - sm((tau - 0.9) / 0.1)) : 0;
+        grp.visible = on; mat.opacity = 0.85 * fade; this.alpha = fade;
+        this.anchor = on ? c.clone().add(new V3(-d.rx - 0.6, -0.4, 0.3)) : null;
+      } };
+  }
+
+  /* ---------- przecięcie koagulacją (d.type 'koag'): elektroda obiega pierścień przecięcia na wydobytym końcu okrężnicy (zespolenia EEA, colonExtract) ---------- */
+  function makeKoag(d) {
+    var c = new V3().fromArray(d.c), T = new V3().fromArray(d.tan).normalize(), e1 = new V3(0, 0, 1);
+    if (Math.abs(e1.dot(T)) > 0.9) e1.set(1, 0, 0);
+    e1.sub(T.clone().multiplyScalar(e1.dot(T))).normalize(); var e2 = new V3().crossVectors(T, e1);
+    var grp = new THREE.Group(), pen = new THREE.Group(); grp.add(pen);
+    var mBody = track(new THREE.MeshStandardMaterial({ color: '#e9edf0', roughness: 0.45, transparent: true })), mTip = metal('#c3cad1');
+    var body = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.17, 3.4, 16)), mBody); body.position.y = 2.25;
+    var tip = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.05, 0.55, 8)), mTip); tip.position.y = 0.28;
+    var mGlow = track(new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, depthWrite: false }));
+    var glow = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 12, 10)), mGlow);
+    pen.add(body, tip); grp.add(glow);
+    var el = mkLabel('Elektrokoagulacja', '', '#e9edf0', 'seg');
+    return { d: d, grp: grp, overlay: true, el: el,
+      update: function (m) {
+        var tau = (m - d.w[0]) / (d.w[1] - d.w[0]), on = tau > 0 && tau < 1;
+        grp.visible = on; this.alpha = on ? 1 : 0; if (!on) return;
+        var fade = sm(tau / 0.12) * (1 - sm((tau - 0.88) / 0.12)), a = sm((tau - 0.1) / 0.8) * Math.PI * 2;
+        var rad = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)), P = c.clone().addScaledVector(rad, d.r);
+        pen.position.copy(P); pen.quaternion.setFromUnitVectors(new V3(0, 1, 0), rad.clone().multiplyScalar(0.55).add(T).normalize());
+        glow.position.copy(P); glow.visible = tau > 0.1 && tau < 0.9; glow.scale.setScalar(0.8 + 0.4 * Math.abs(Math.sin(m * 900)));
+        mBody.opacity = mTip.opacity = mGlow.opacity = fade;
+        this.alpha = fade; this.anchor = P.clone().addScaledVector(rad, 1.2).addScaledVector(T, 2.4);
       } };
   }
   function makeVloc(d) {
@@ -145,8 +222,8 @@
   var VLOC = 'Szew ciągły nicią z zadziorami (typu V-Loc)';
   function buildTools(an) {
     var list = [];
-    (an.cutTools || []).concat(an.anastTools || []).forEach(function (d) {
-      list.push(d.type === 'gia' ? makeGia(d) : d.type === 'eea' ? makeEea(d) : TOOL_EXT[d.type] ? TOOL_EXT[d.type](d) : makeVloc(d));
+    (an.cutTools || []).concat(an.anastTools || []).concat(an.extractTools || []).forEach(function (d) {
+      list.push(d.type === 'gia' ? makeGia(d) : d.type === 'eea' ? makeEea(d) : d.type === 'koag' ? makeKoag(d) : d.type === 'oslona' ? makeOslona(d) : TOOL_EXT[d.type] ? TOOL_EXT[d.type](d) : makeVloc(d));
     });
     return list;
   }

@@ -10,7 +10,7 @@
       var base = [p.short, p.title, DICT[p.short], DICT[p.title]].join(' ');
       p.variants.forEach(function (v, k) {
         var vt = p.variants.length > 1 ? [v.vshort, v.title, v.sub, DICT[v.vshort], DICT[v.title], DICT[v.sub]].join(' ') : [v.sub, DICT[v.sub]].join(' ');
-        SIDX.push({ i: i, k: k, multi: p.variants.length > 1, head: fold(base), vname: fold(v.vshort + ' ' + (DICT[v.vshort] || '')), text: fold(base + ' ' + vt) });
+        SIDX.push({ i: i, k: k, multi: p.variants.length > 1, head: fold(base), vname: fold(v.vshort + ' ' + (DICT[v.vshort] || '')), vtitle: p.variants.length > 1 ? fold(v.title + ' ' + (DICT[v.title] || '')) : '', text: fold(base + ' ' + vt) });
       });
     });
     return SIDX;
@@ -20,11 +20,15 @@
     if (!w.length) return out;
     searchIndex().forEach(function (e) {
       if (!w.every(function (x) { return e.text.indexOf(x) >= 0; })) return;
-      var procHit = w.every(function (x) { return e.head.indexOf(x) >= 0; }) && !(e.multi && w.some(function (x) { return e.vname.indexOf(x) >= 0; }));
+      // słowa spoza nazwy karty muszą wszystkie trafić w nazwę wariantu („lewa połowa” → karta, nie „Hemikolektomia lewa”; „left colon” ≠ „Colon interposition”)
+      var vw = w.filter(function (x) { return e.head.indexOf(x) < 0; });
+      var vHit = e.multi && vw.length > 0 && vw.every(function (x) { return e.vname.indexOf(x) >= 0; });
+      var procHit = !vw.length;
       var key = procHit && e.multi ? e.i + ':' : e.i + ':' + e.k;
       if (seen[key]) return; seen[key] = 1;
-      var vHit = e.multi && w.some(function (x) { return e.vname.indexOf(x) >= 0; });
-      out.push({ i: e.i, k: procHit && e.multi ? 0 : e.k, variant: !procHit && e.multi, score: vHit ? 0 : procHit ? 1 : 2 });
+      // pełny tytuł wariantu (np. dawna nazwa karty „Resekcja odbytnicy”, „Resekcja zagięcia śledzionowego”) przed trafieniem tylko w opisie
+      var tHit = !!e.vtitle && w.every(function (x) { return e.vtitle.indexOf(x) >= 0; });
+      out.push({ i: e.i, k: procHit && e.multi ? vdefOf(A.PROCS[e.i]) : e.k, variant: !procHit && e.multi, score: vHit ? 0 : procHit ? 1 : tHit ? 1.5 : 2 });
     });
     var named = {}; out.forEach(function (r) { if (r.score === 0) named[r.i] = 1; });
     return out.filter(function (r) { return !(named[r.i] && !r.variant) && studyVisible(r.i); }) // SURGITOME-STUDY: tylko wybrane pozycje.sort(function (a, b) { return a.score - b.score; }).slice(0, 14);

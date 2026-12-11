@@ -1,5 +1,6 @@
 // SURGITOME — (c) 2026 Piotr Spychalski, MD, PhD, Medical University of Gdańsk · piotr.spychalski@gumed.edu.pl · ORCID 0000-0001-7111-4660 · MIT License
-// Przeszczepienie wątroby (OLTx): 4 warianty (klasyczna / piggyback × przewód–przewód / Roux-en-Y), 6 kadrów, zespolenia w stanie końcowym, EN
+// Przeszczepienie wątroby (OLTx): 4 warianty (klasyczna / piggyback × przewód–przewód / Roux-en-Y), 6 kadrów, zespolenia w stanie końcowym, EN; od 2026-11-25 w kategorii „Transplantologia”;
+// od 2026-12-07 warianty w osiach „Żyła główna” × „Drogi żółciowe” (2 × 2) — wybór przyciskami osi
 const {JSDOM}=require('jsdom'); const fs=require('fs'), path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'../dist/surgitome.html'),'utf8').replace(/<script src[^>]*><\/script>/g,'');
 const T=Object.assign({},require('three'));
@@ -15,14 +16,17 @@ function boot(){ const dom=new JSDOM(html,{runScripts:'outside-only',pretendToBe
   w.THREE=T; w.eval(orbit); w.addEventListener('error',e=>errs.push(e.message||String(e.error))); w.eval(sc[0]); w.eval(sc[1]); return w; }
 (async()=>{
   const w=boot(); await sleep(300); const $=id=>w.document.getElementById(id), D=w.document;
-  [...D.querySelectorAll('#cats .cat')].find(b=>/Wątroba/.test(b.textContent)).click(); await sleep(500);
-  [...D.querySelectorAll('#tabs .tab')].find(b=>/Przeszczep/.test(b.textContent)).click(); await sleep(800);
-  const vb=[...D.querySelectorAll('#variants .vbtn')].map(b=>b.textContent); ok(vb.length===4,'warianty: '+vb.join('|'));
+  [...D.querySelectorAll('#cats .cat')].find(b=>/Transplantologia/.test(b.textContent)).click(); await sleep(500);   // OLTx w kategorii „Transplantologia” (od 2026-11-25)
+  [...D.querySelectorAll('#tabs .tab')].find(b=>/wątroby/.test(b.textContent)).click(); await sleep(800);
+  const vb=[...D.querySelectorAll('#variants .vbtn')].map(b=>b.textContent); ok(vb.length===4,'przyciski osi: '+vb.join('|'));
+  const OP=w.ANAT.PROCS.find(p=>p.id==='oltx'); ok(OP.axes&&OP.axes.map(a=>a.id).join()==='ivc,zolc','osie OLTx: '+(OP.axes||[]).map(a=>a.id));
+  ok([...D.querySelectorAll('#variants .vlabel')].map(e=>e.textContent).join('|')==='Żyła główna|Drogi żółciowe','podpisy osi');
+  async function pick(v){ const ax=OP.variants[v].ax; for(const a of OP.axes){ const b=D.querySelector('#variants .vbtn[data-ax="'+a.id+'"][data-val="'+ax[a.id]+'"]'); if(b.getAttribute('aria-pressed')!=='true'){ b.click(); await sleep(700); } } ok(w.__sgTest.state().vi===v,'wybór wariantu '+v+' osiami: vi '+w.__sgTest.state().vi); }
   const WANT={0:['Zespolenie IVC nad wątrobą','Zespolenie IVC pod wątrobą','Zespolenie przewód–przewód'],1:['Zespolenie IVC nad wątrobą','Hepatikojejunostomia','Zespolenie jelitowo-jelitowe','Kikut przewodu żółciowego biorcy (zamknięty)','Pętla Roux-en-Y'],
     2:['Zespolenie kawo-kawalne bok-do-bokuprzednia ściana IVC biorcy – tylna ściana IVC dawcy','Zamknięty górny koniec IVC dawcy','Zamknięty dolny koniec IVC dawcy','Zamknięte ujścia żył wątrobowych biorcy','Zespolenie przewód–przewód','IVC biorcy (zachowana)'],3:['Zespolenie kawo-kawalne bok-do-bokuprzednia ściana IVC biorcy – tylna ściana IVC dawcy','Hepatikojejunostomia','Pętla Roux-en-Y','Kikut przewodu żółciowego biorcy (zamknięty)']};
   const NOT={0:['Hepatikojejunostomia','Zamknięty dolny koniec IVC dawcy'],1:['Zespolenie przewód–przewód'],2:['Zespolenie IVC pod wątrobą','Pętla Roux-en-Y'],3:['Zespolenie IVC nad wątrobą','Zespolenie przewód–przewód']};
   for(let v=0;v<4;v++){
-    D.querySelectorAll('#variants .vbtn')[v].click(); await sleep(700);
+    await pick(v);
     const steps=[...D.querySelectorAll('.srow1 .step')]; ok(steps.length===6,'wariant '+v+': kadrów '+steps.length);
     steps[0].click(); await sleep(400); let o=w.__sgTest.oltx(); ok(o&&o.m===0,'wariant '+v+': start m '+(o&&o.m));
     ok(o.rings.includes('Wątroba biorcy')&&!o.rings.some(x=>/Zespolenie/.test(x)),'wariant '+v+': kadr 1 '+o.rings.join('|'));
@@ -31,10 +35,13 @@ function boot(){ const dom=new JSDOM(html,{runScripts:'outside-only',pretendToBe
     WANT[v].forEach(x=>ok(lab.includes(x),'wariant '+v+': brak „'+x+'”'));
     NOT[v].forEach(x=>ok(!lab.includes(x),'wariant '+v+': zbędne „'+x+'”'));
     ok(lab.includes('Przeszczep (wątroba dawcy)')&&!lab.includes('Wątroba biorcy'),'wariant '+v+': etykiety wątroby '+lab.join('|'));
-    console.log('wariant',vb[v],'| etykiety:',lab.length);
+    // etykieta IVC biorcy na IVC biorcy: poniżej zespolenia pod wątrobą (klasycznie zawątrobowy odcinek to IVC dawcy) albo poniżej zamkniętego dolnego końca IVC dawcy (piggyback)
+    const ivcL=v<2?'IVC biorcy':'IVC biorcy (zachowana)', lowR=v<2?'Zespolenie IVC pod wątrobą':'Zamknięty dolny koniec IVC dawcy', ai=o.at[ivcL], ar=o.at[lowR];
+    ok(ai&&ar&&ai[1]<ar[1]-0.5,'wariant '+v+': „'+ivcL+'” nie na IVC biorcy (y '+(ai&&ai[1].toFixed(2))+', „'+lowR+'” y '+(ar&&ar[1].toFixed(2))+')');
+    console.log('wariant',OP.variants[v].vshort,'| etykiety:',lab.length);
   }
   // „Dalej” przez cały wariant: kadry po kolei, animacje do końca
-  D.querySelectorAll('#variants .vbtn')[0].click(); await sleep(500); D.querySelectorAll('.srow1 .step')[0].click(); await sleep(300);
+  await pick(0); D.querySelectorAll('.srow1 .step')[0].click(); await sleep(300);
   for(let i=0;i<10;i++){ $('btnNext').click(); await sleep(120); }
   ok(w.__sgTest.state().frame>=4,'„Dalej” nie przechodzi przez kadry: '+w.__sgTest.state().frame);
   ok(!$('togLvGlass').hidden,'brak przełącznika miąższu');

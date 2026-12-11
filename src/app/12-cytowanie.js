@@ -2,7 +2,7 @@
      CITE_DOI — DOI koncepcyjny z Zenodo (prowadzi do najnowszej wersji); pusty = cytowanie z adresem strony */
   var CITE_DOI = '10.5281/zenodo.23185125', CITE_URL = 'https://piotrspychalski.pl/surgitome/';
   function citeParts() {
-    return { head: 'Spychalski P. SURGITOME: interactive 3D atlas of postoperative gastrointestinal anatomy [software]. ' + (CITE_DOI ? 'Zenodo; 2026. ' : '2026. '),
+    return { head: 'Spychalski P. SURGITOME: interactive 3D atlas of postoperative anatomy [software]. ' + (CITE_DOI ? 'Zenodo; 2026. ' : '2026. '),
       link: CITE_DOI ? 'https://doi.org/' + CITE_DOI : CITE_URL, linkText: CITE_DOI ? 'doi:' + CITE_DOI : CITE_URL };
   }
   function citeText() { var c = citeParts(); return c.head + c.linkText; }

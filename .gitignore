@@ -6,3 +6,4 @@ codes.csv
 # odpowiedzi uczestników i wyniki analizy — tylko lokalnie
 odpowiedzi/
 wyniki/
+zrzuty/*.json

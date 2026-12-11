@@ -22,7 +22,7 @@ const key=(k,el)=>(el||w.document).dispatchEvent(new w.KeyboardEvent('keydown',{
   btns.find(b=>b.closest('#panel')).click(); await sleep(30);
   ok(!$('cite').hidden,'okienko cytowania się nie otwiera');
   const ref=$('citeRef').textContent, a=$('citeRef').querySelector('a'); console.log('cytowanie:',ref,'|',a&&a.href);
-  ok(/^Spychalski P\. SURGITOME: interactive 3D atlas of postoperative gastrointestinal anatomy \[software\]\. /.test(ref),'zły początek cytowania');
+  ok(/^Spychalski P\. SURGITOME: interactive 3D atlas of postoperative anatomy \[software\]\. /.test(ref),'zły początek cytowania');
   ok(/Zenodo; 2026\. doi:10\.5281\/zenodo\.23185125$/.test(ref)&&a&&a.href==='https://doi.org/10.5281/zenodo.23185125','brak DOI koncepcyjnego z Zenodo w cytowaniu');
   ok(/MIT/.test($('cite').textContent)&&/CC BY 4\.0/.test($('cite').textContent),'brak informacji o licencjach');
   // klawisze przy otwartym okienku nie działają jak skróty

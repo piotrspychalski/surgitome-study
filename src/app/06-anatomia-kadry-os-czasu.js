@@ -7,6 +7,7 @@
     var group = new THREE.Group(), objG = new THREE.Group(), markG = new THREE.Group(), routeG = new THREE.Group();
     group.add(objG, markG, routeG);
     var objs = an.objects.map(makeObj), byId = {};
+    capJunctions(objs);
     objs.forEach(function (o) { byId[o.def.id] = o; objG.add(o.grp); setF(o, 0); });
     var marks = an.marks.map(makeMark), endoMarkG = new THREE.Group(); endoMarkG.visible = false;
     marks.forEach(function (mk) { markG.add(mk.mesh); if (mk.endoMesh) endoMarkG.add(mk.endoMesh); });
@@ -47,6 +48,7 @@
     var toolOv = new THREE.Group(); toolScene.add(toolOv); M.toolOv = toolOv;
     M.tools = buildTools(an); M.tools.forEach(function (t) { (t.overlay ? toolOv : toolG).add(t.grp); if (t.ov) toolOv.add(t.ov); });
     if (!keep && an.tumour) tumourAttach();
+    if (!keep && an.access) { if (A.ACCESS[an.access].torso) accessTorsoAttach(an.access); else accessAttach(an.access); }   // esofagektomia: model tułowia z etapami
     if (!keep) renderPanel(an);
   }
 
@@ -87,27 +89,38 @@
   // lista kadrów jednego wariantu: prawidłowa, zakres, [stapler], usunięcie, [rekonstrukcja], endoskopia, TK
   function framesFor(Pr, vi) {
     if (Pr.split) return trialFrames(Pr);
-    if (Pr.variants[vi || 0].singleFrames) return Pr.variants[vi || 0].singleFrames.map(function (f, i) { return Object.assign({ vi: vi || 0, num: String(i + 1) }, f); });
+    if (Pr.variants[vi || 0].singleFrames) {
+      var sv = Pr.variants[vi || 0], SF = sv.singleFrames.slice();
+      // dostęp operacyjny także w zabiegach z własnymi kadrami (np. adrenalektomia): slajd „Dostęp” na osi m −1 → −0,02
+      if (sv.access) SF.unshift({ k: 'access', kind: 'orbit', m0: -1, m1: -0.02, dur: A.ACCESS[sv.access].dur || 11, cam: 'custom', camP: A.ACCESS[sv.access].cam || { t: [0, -4.4, 0.8], az: 0, el: 12, k: 1.08 }, short: 'Dostęp', title: 'Dostęp operacyjny', cap: accPrompt(A.ACCESS[sv.access]) });
+      return SF.map(function (f, i) { return Object.assign({ vi: vi || 0, num: String(i + 1) }, f); });
+    }
     if (Pr.variants[0].single) return [{ k: 'normal', vi: 0, kind: 'orbit', m0: 0, m1: 0, cam: 'front', num: '1', short: 'Guz i zakres', title: 'Wybór zakresu resekcji', cap: '' }];
     var an = Pr.variants[vi || 0], fx = an.frames, tx = an.text || {}, v = vi || 0;
     var cut = an.focus ? 'focus' : an.id === 'sleeve' ? 'stomach' : 'upper';
     var F = [
-      { k: 'normal', vi: v, kind: 'orbit', m0: 0, m1: 0, cam: 'front', short: 'Prawidłowa', title: tx.normal ? tx.normal[0] : 'Anatomia prawidłowa', cap: tx.normal ? tx.normal[1] : 'Przełyk, żołądek, dwunastnica i jelito czcze przed operacją.' },
+      { k: 'normal', vi: v, kind: 'orbit', m0: 0, m1: 0, cam: 'front', short: tx.normalShort || 'Prawidłowa', title: tx.normal ? tx.normal[0] : 'Anatomia prawidłowa', cap: tx.normal ? tx.normal[1] : 'Przełyk, żołądek, dwunastnica i jelito czcze przed operacją.' },
       { k: 'resect', vi: v, kind: 'orbit', m0: 0, m1: 1, dur: 3.2, cam: cut, short: fx.resect[2], title: fx.resect[0], cap: fx.resect[1] }
     ];
     if (an.commonCuts) F.push({ k: 'cut', vi: v, kind: 'orbit', m0: 1, m1: 2, dur: 1 + 2.6 * an.commonCuts, cam: cut, short: 'Stapler', title: 'Przecięcie staplerem liniowym',
       cap: 'Stapler liniowy (typu Endo GIA) zaciska tkankę, zakłada po obu stronach linii cięcia rzędy zszywek (Endo GIA: po 3) i przecina tkankę nożem między nimi.' });
-    F.push({ k: 'remove', vi: v, kind: 'orbit', m0: 2, m1: 3, dur: 3.6, cam: cut, short: fx.remove[2], title: fx.remove[0], cap: fx.remove[1] });
+    // an.extract (zespolenia EEA): wydobycie, przecięcie koagulacją, szew kapciuchowy i kowadełko — dłuższy kadr z opisami etapów, kamera z przodu i z dołu
+    var ex = an.extract;
+    F.push(Object.assign({ k: 'remove', vi: v, kind: 'orbit', m0: 2, m1: 3, dur: ex ? 12 : 3.6, cam: cut, short: fx.remove[2], title: fx.remove[0], cap: fx.remove[1] },
+      ex ? { caps: ex.caps, cam: 'custom', camP: { t: [0.6, -12.6, 4.9], az: 38, el: 18, k: 0.68, tp: [0.0, -11.8, 5.4], kp: 1.0 } } : {}));
     if (an.mEnd > 3) {
-      var nT = (an.anastTools || []).length, caps = [[3, fx.recon[1]]];
+      var nT = (an.anastTools || []).length, caps = [[3, ex ? ex.back : fx.recon[1]]];
       if (nT) caps.push([4, an.anastText || fx.recon[1]]);
       caps.push([an.mEnd, fx.post]);
-      F.push({ k: 'var', vi: v, kind: 'orbit', m0: 3, m1: an.mEnd, dur: 5 + 3.2 * nT + (an.cutTools.length - an.commonCuts) * 2, cam: nT && an.focusVar ? 'focusVar' : nT && an.focus ? 'focus' : 'full',
-        short: fx.recon[2], title: fx.recon[0], cap: fx.recon[1], caps: caps });
+      F.push({ k: 'var', vi: v, kind: 'orbit', m0: 3, m1: an.mEnd, dur: 5 + 3.2 * nT + (an.cutTools.length - an.commonCuts) * 2 + (ex ? 2 : 0), cam: nT && an.focusVar ? 'focusVar' : nT && an.focus ? 'focus' : 'full',
+        short: fx.recon[2], title: fx.recon[0], cap: ex ? ex.back : fx.recon[1], caps: caps });
     } else F[F.length - 1].caps = [[2, fx.remove[1]], [3, fx.post]];
     F.push({ k: 'endo', vi: v, kind: 'endo', m0: an.mEnd, route: 'post', short: 'Endoskopia', title: (an.endoTitles || [])[1] || 'Endoskopia po operacji', cap: fx.endoPost });
+    // dostęp operacyjny (okno wyboru, powłoki, cięcia i trokary): przed anatomią prawidłową, oś czasu m −1 → −0,02
+    if (an.access) F.unshift({ k: 'access', vi: v, kind: 'orbit', m0: -1, m1: -0.02, dur: A.ACCESS[an.access].dur || 11, cam: 'custom', camP: A.ACCESS[an.access].cam || { t: [0, -4.4, 0.8], az: 0, el: 12, k: 1.08 }, short: 'Dostęp', title: 'Dostęp operacyjny',
+      cap: accPrompt(A.ACCESS[an.access]) });
     F.push({ k: 'ct', vi: v, kind: 'ct', m0: an.mEnd, m1: an.mEnd, cam: 'front', short: 'TK', title: 'TK — przekroje poprzeczne (schemat)',
-      cap: 'Przekroje od najwyższego. Suwak, kółko myszy nad obrazem lub strzałki ↑/↓ zmieniają poziom; „Przejazd” (spacja) prowadzi z góry na dół. Kontrast doustny wypełnia drogę pokarmową; odcinki wyłączone i drogi żółciowe zawierają płyn.' });
+      cap: 'Przekroje od najwyższego. Suwak, przeciągnięcie myszą lub palcem po obrazie (w dół — niżej, jak w stacji radiologicznej), kółko myszy albo strzałki ↑/↓ zmieniają poziom; „Przejazd” (spacja) prowadzi z góry na dół. Kontrast doustny wypełnia drogę pokarmową; odcinki wyłączone i drogi żółciowe zawierają płyn.' });
     F.forEach(function (fr, i) { fr.num = String(i + 1); });
     return F;
   }
@@ -136,6 +149,7 @@
     M.marks.forEach(function (mk) {
       var op = kfNum(mk.def.opacity, m, 1);
       mk.op = op; mk.mat.opacity = op * mk.baseOp; mk.mesh.visible = op > 0.01;
+      if (mk.subMats) mk.subMats.forEach(function (q) { q[0].opacity = op * q[1]; }); // np. mięśnie proste w powłokach
       kfCol(mk.cols, m, mk.mat.color);
       if (mk.kind === 'ring') mk.mat.emissive.copy(mk.mat.color).multiplyScalar(0.35);
     });

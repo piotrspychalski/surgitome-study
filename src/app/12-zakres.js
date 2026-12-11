@@ -1,5 +1,5 @@
   /* ---------- wybór zakresu resekcji: przesunięcie guza podświetla odcinek jelita, krezkę i naczynia do podwiązania, reszta przygasa ---------- */
-  var ZK_HI = '#d9463b', ZK_NODE = '#f0a030';
+  var ZK_HI = '#d9463b', ZK_NODE = '#f0a030', ZK_SLEEVE = 1.07;   // podświetlenie odcinka: rękaw 1,07 × promień jelita (guz osadzany ponad nim, 12-guz)
   function makeZakres(d) {
     var map = d.map, grp = new THREE.Group(), hiG = new THREE.Group(); grp.add(hiG);
     // krezka: kolor wierzchołków zależnie od tego, czy wiersz (odcinek jelita) jest w zakresie resekcji
@@ -34,7 +34,7 @@
     function hiTube(o, t0, t1) {
       var st = stateAt(o, 0), n = Math.max(8, Math.round(60 * (t1 - t0))), pts = [];
       for (var i = 0; i <= n; i++) pts.push(st.curve.getPointAt(t0 + (t1 - t0) * i / n));
-      var c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), g = track(A.buildTube(c, function (u) { return st.r(t0 + (t1 - t0) * u) * 1.07; }, Math.max(24, n * 4), 26, true));
+      var c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), g = track(A.buildTube(c, function (u) { return st.r(t0 + (t1 - t0) * u) * ZK_SLEEVE; }, Math.max(24, n * 4), 26, true));
       hiG.add(new THREE.Mesh(g, hiMat));
     }
     function apply() {
@@ -57,7 +57,20 @@
       });
       nodes.forEach(function (N) { var on = rem.indexOf(N.n.v) >= 0; N.m.color.set(on ? ZK_NODE : '#4f9a6a'); N.m.opacity = !rule || on ? 1 : 0.3; });
     }
-    return { d: d, grp: grp, overlay: false, el: null, labels: labels,
+    var groups = nodeGroupLabels(map.groups), goKey = null;
+    // przycisk „Przejdź do resekcji” (pasek pod modelem): zabieg i wariant dla bieżącej reguły; guz w zabiegu wczytuje to samo zapisane położenie
+    function goUpdate() {
+      var T = rule ? zkTarget(rule.id) : null, k = T ? T.vid + LANG : null;
+      M.zakresGo = T;
+      if (k === goKey) return; goKey = k;
+      if (T) {
+        var P = A.PROCS[T.pi], v = P.variants[T.vi], nm = tr(P.short) + (P.variants.length > 1 && v.vshort ? ' — ' + tr(v.vshort) : '');
+        $('zkGo').textContent = tr('Przejdź do resekcji') + ': ' + nm + ' →';
+        $('zkGo').onclick = function () { switchAn(T.pi, 0, T.vi); };
+      }
+      updateStrip(); updateDock();   // „Dalej” prowadzi do tej samej resekcji co przycisk (next() w 08)
+    }
+    return { d: d, grp: grp, overlay: false, el: null, labels: labels, groups: groups,
       update: function () {
         var tu = M.tumour, b = tu && S.tumour ? tu.bind : null, id = b ? b.o.def.id : null;
         rule = b ? A.resectionFor(id === 'colon' ? b.t : 0, id) : null;
@@ -73,6 +86,15 @@
         if ($('capText').textContent !== tx) $('capText').textContent = tx;
         var rem = rule ? rule.removed.concat(rule.ties) : [];
         labels.forEach(function (L) { L.anchor = L.p; L.alpha = rem.indexOf(L.id) >= 0 || L.id === 'sma' || L.id === 'ima' ? 1 : 0; });
+        groups.forEach(function (G) { G.anchor = G.p; G.alpha = 1; });
+        goUpdate();
       } };
+  }
+  // reguła zakresu (ANAT.resectionFor) → wariant zabiegu; linie cięcia w zabiegu dopasowują się do guza (v.adapt)
+  var ZK_GO = { rh: 'rh-iso', rhx: 'rh-ext', sf: 'sf', lh: 'lh', sig: 'sig', pme: 'ar-side', tme: 'ar-center', ular: 'ar-ular', apr: 'apr' };
+  function zkTarget(id) {
+    var vid = ZK_GO[id]; if (!vid) return null;
+    for (var i = 0; i < A.PROCS.length; i++) for (var j = 0; j < A.PROCS[i].variants.length; j++) if (A.PROCS[i].variants[j].id === vid) return { pi: i, vi: j, vid: vid };
+    return null;
   }
   TOOL_EXT.zakres = makeZakres;
