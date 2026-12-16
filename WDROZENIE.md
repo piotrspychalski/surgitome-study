@@ -23,7 +23,7 @@ Pierwotnie (10.2026) osobne Pages tego repozytorium pod https://piotrspychalski.
 
 Do 12.2026 w katalogu głównym leżał też stary plik `index.html` (gotowa strona); usunięty przy przejściu na atlas v1.2.0.
 
-12.2026 (decyzja autora 11.12.2026): przejście na aktualny atlas — **v1.2.0**, 45 pozycji, schemat 3 odpowiedzi; zamrożenie „po pracach w toku”. Prace na gałęzi `wersja-1.2`; na `main` (= publikacja pod /surgitome/study/) dopiero po słowie autora „gotowe”, w tej kolejności:
+12.2026 (decyzja autora 11.12.2026): przejście na aktualny atlas — **v1.2.0**, 42 pozycje (atlas d9e6290: TAPP, TEP i Ramirez są wariantami kart „Przepuklina pachwinowa” i „Rozdzielenie komponentów”), schemat 3 odpowiedzi; zamrożenie „po pracach w toku”. Prace na gałęzi `wersja-1.2`; na `main` (= publikacja pod /surgitome/study/) dopiero po słowie autora „gotowe”, w tej kolejności:
 1. scalenie z zamrożonym `main` atlasu (procedura w docs/TECHNICAL.md, „Przejście na nowe wydanie atlasu”), poprawki `ST_IDS` i tekstów, pełne testy;
 2. wydanie v1.2.0 w repozytorium głównym (CITATION.cff, package.json, JSON-LD `softwareVersion`, `gh release create` — za zgodą autora, Zenodo nadaje DOI); DOI wersji wpisać w README.md i docs/TECHNICAL.md;
 3. panel autora (gałąź `study-1.2-panel` w repozytorium głównym: wybór „Wersja atlasu”) — na `main` razem z pkt 4;

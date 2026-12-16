@@ -26,11 +26,11 @@ const COLON=['zakres','rh','sf','lh','sig','ira','ar','apr','hartmann','hrev','i
   ok(JSON.stringify(Object.keys(w.__sgStudy.payload().usefulness))==='["myPatients","imaging","teaching","recommend"]'&&w.__sgStudy.payload().ratingMeasure==='accuracy','lekarz: zestaw części B / miara');
   ok(Dm.role==='physician'&&Dm.specialty==='other'&&/urologia/.test(Dm.specialtyOther)&&Dm.country==='DE'&&Dm.field===null&&Dm.resectionsPerYear===null,'metryczka lekarza: '+JSON.stringify(Dm));
   // 2. wybór pozycji: bez wyboru nie przechodzi; cała kategoria; stan pośredni kategorii
-  ok($('stSelCount').textContent==='Selected: 0 / 45','licznik: '+$('stSelCount').textContent);
+  ok($('stSelCount').textContent==='Selected: 0 / 42','licznik: '+$('stSelCount').textContent);
   $('stSelNext').click(); await sleep(20); ok($('stSelErr').textContent==='Please select at least one item.'&&w.__sgStudy.state().phase==='select','pusty wybór przepuszcza');
   const catBox=c=>D.querySelector('.stcat input[data-cat="'+c+'"]');
   catBox('colon').click(); await sleep(10);
-  ok(COLON.every(id=>D.querySelector('input[name=stSel][value="'+id+'"]').checked)&&$('stSelCount').textContent==='Selected: 13 / 45','kategoria „Jelito grube”: '+$('stSelCount').textContent);
+  ok(COLON.every(id=>D.querySelector('input[name=stSel][value="'+id+'"]').checked)&&$('stSelCount').textContent==='Selected: 13 / 42','kategoria „Jelito grube”: '+$('stSelCount').textContent);
   D.querySelector('input[name=stSel][value=esoph]').click(); D.querySelector('input[name=stSel][value=liver]').click(); D.querySelector('input[name=stSel][value=liver]').click();
   D.querySelector('input[name=stSel][value=apr]').click(); await sleep(10);
   ok(catBox('colon').indeterminate&&!catBox('colon').checked&&catBox('eso').checked,'stan pośredni kategorii');
@@ -68,7 +68,7 @@ const COLON=['zakres','rh','sf','lh','sig','ira','ar','apr','hartmann','hrev','i
   ok(w.__sgStudy.state().phase==='atlas'&&$('stOv').hidden&&$('stProgTxt').textContent==='Rated: 0 / 13','po zmianie wyboru: '+w.__sgStudy.state().phase+' | '+$('stProgTxt').textContent);
   ok(![...D.querySelectorAll('#cats .cat')].some(c=>c.textContent==='Oesophagus'),'kategoria bez wybranych pozycji widoczna');
   const p=w.__sgStudy.payload(), pe=p.items.find(x=>x.id==='esoph'), pz=p.items.find(x=>x.id==='zakres');
-  ok(p.schema===3&&p.total===13&&p.selected.length===13&&pe.selected===false&&pe.rating===null&&pz.selected===true&&p.items.length===45,'payload: '+JSON.stringify({t:p.total,pe,pz:pz.selected}));
+  ok(p.schema===3&&p.total===13&&p.selected.length===13&&pe.selected===false&&pe.rating===null&&pz.selected===true&&p.items.length===42,'payload: '+JSON.stringify({t:p.total,pe,pz:pz.selected}));
   ok(w.__sgStudy.state().items.esoph.r===4,'ocena odznaczonej pozycji usunięta ze stanu (powinna zostać na wypadek ponownego wyboru)');
   allErrs.push(...b.errs);
   // 5. role: student (rok studiów), pacjent (bez dodatkowych pytań), inny profesjonalista („Inny” + opis), chirurg (pola chirurgiczne)
@@ -113,7 +113,7 @@ const COLON=['zakres','rh','sf','lh','sig','ira','ar','apr','hartmann','hrev','i
     allErrs.push(...m.errs);
   }
   // sesja z bieżącej wersji (v3, v1.2.0) wznawia się normalnie
-  { const b3=boot({k:TEST_CODE}); await sleep(500); b3.w.__sgStudy.state().phase='demo'; b3.w.__sgStudy.state().consent={at:'2026-12-11T10:00:00Z',info:'2026-12-11-1'}; b3.w.__sgStudy.save();
+  { const b3=boot({k:TEST_CODE}); await sleep(500); b3.w.__sgStudy.state().phase='demo'; b3.w.__sgStudy.state().consent={at:'2026-12-11T10:00:00Z',info:'2026-12-16-1'}; b3.w.__sgStudy.save();
     const snap=b3.w.localStorage.getItem('surgitome-study:'+TEST_CODE);
     const r3=boot({store:{['surgitome-study:'+TEST_CODE]:snap,'surgitome-study-last':TEST_CODE}}); await sleep(600);
     ok(r3.w.__sgStudy.state().phase==='demo'&&r3.w.__sgStudy.state().consent&&!r3.w.localStorage.getItem('surgitome-study:'+TEST_CODE+':v1.2.0'),'sesja v3: nie wznowiła się');

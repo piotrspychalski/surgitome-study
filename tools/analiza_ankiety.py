@@ -9,7 +9,7 @@
 # Każdy kod liczy się raz: ostatnie zgłoszenie (pole submitted) wygrywa. Kody sprawdzane ze skrótami w src/app/12-badanie-kody.js
 # (zgłoszenia z kodem spoza listy, np. testowe, są wykluczane); opcjonalnie codes.csv — liczba zaproszonych (kody z wpisaną osobą).
 # Obsługuje schemat 1 (pierwsza wersja: wszyscy oceniali 31 pozycji, status specjalista/rezydent), 2 (wybór pozycji, role uczestników)
-# i 3 (atlas v1.2.0: 45 pozycji). Wersje atlasu w badaniu analizuje się osobno (--wersja, domyślnie bieżąca v1.2.0): pozycje o tym samym id
+# i 3 (atlas v1.2.0: 42 pozycje). Wersje atlasu w badaniu analizuje się osobno (--wersja, domyślnie bieżąca v1.2.0): pozycje o tym samym id
 # mają w nich inny zakres (np. dg: w v1.1.0 resekcja dystalna, w v1.2.0 karta „Gastrektomia” z osiami), więc nie łączy się ich ocen.
 # Wersja odpowiedzi: version.base; schemat 1–2 bez niego = v1.1.0. Odpowiedzi z innej wersji są pomijane i liczone w raporcie.
 #
@@ -59,7 +59,7 @@ ITEMS_V110 = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Resekcja dys
          ('zakres', 'Wybór zakresu resekcji', 'Choosing the extent of resection'), ('rh', 'Hemikolektomia prawa', 'Right hemicolectomy'),
          ('lh', 'Hemikolektomia lewa', 'Left hemicolectomy'), ('ar', 'Resekcja odbytnicy', 'Rectal resection'), ('ira', 'Kolektomia całkowita (IRA)', 'Total colectomy (IRA)'),
          ('ipaa', 'Zbiornik J (IPAA)', 'J-pouch (IPAA)'), ('hartmann', 'Hartmann', 'Hartmann'), ('ileo', 'Ileostomia', 'Ileostomy')]
-# v1.2.0 (schemat 3): 43 karty + 2 moduły, kolejność nawigacji — jak ST_IDS w src/app/12-badanie.js (tests/test_analiza.py sprawdza zgodność)
+# v1.2.0 (schemat 3): 40 kart zabiegów + 2 moduły, kolejność nawigacji — jak ST_IDS w src/app/12-badanie.js (tests/test_analiza.py sprawdza zgodność)
 ITEMS_V120 = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Gastrektomia', 'Gastrectomy'), ('gebp', 'Gastroenterostomia omijająca', 'Bypass gastroenterostomy'),
               ('gstom', 'Gastrostomia', 'Gastrostomy'), ('sleeve', 'Rękawowa resekcja (sleeve)', 'Sleeve gastrectomy'), ('rygb', 'Bypass żołądkowy', 'Gastric bypass'),
               ('ds', 'Dywersja żółciowo-trzustkowa', 'Biliopancreatic diversion'), ('chole', 'Cholecystektomia', 'Cholecystectomy'),
@@ -71,8 +71,8 @@ ITEMS_V120 = [('esoph', 'Esofagektomia', 'Oesophagectomy'), ('dg', 'Gastrektomia
               ('sf', 'Resekcja zagięcia śledzionowego', 'Splenic flexure resection'), ('lh', 'Hemikolektomia lewa', 'Left hemicolectomy'), ('sig', 'Resekcja esicy', 'Sigmoid colectomy'),
               ('ira', 'Kolektomia', 'Colectomy'), ('ar', 'Resekcja odbytnicy', 'Rectal resection'), ('apr', 'Amputacja brzuszno-kroczowa (APR)', 'Abdominoperineal resection (APR)'),
               ('hartmann', 'Hartmann', 'Hartmann'), ('hrev', 'Odtworzenie ciągłości po Hartmannie', 'Hartmann reversal'), ('ileo', 'Ileostomia', 'Ileostomy'),
-              ('iclo', 'Zamknięcie ileostomii', 'Ileostomy closure'), ('appy', 'Appendektomia', 'Appendicectomy'), ('lich', 'Lichtenstein', 'Lichtenstein'), ('tapp', 'TAPP', 'TAPP'),
-              ('tep', 'TEP', 'TEP'), ('umb', 'Przepuklina pępkowa', 'Umbilical hernia'), ('tar', 'TAR (Novitsky)', 'TAR (Novitsky)'), ('acs', 'Ramirez (przednie)', 'Ramirez (anterior)'),
+              ('iclo', 'Zamknięcie ileostomii', 'Ileostomy closure'), ('appy', 'Appendektomia', 'Appendicectomy'), ('lich', 'Przepuklina pachwinowa', 'Inguinal hernia'),
+              ('umb', 'Przepuklina pępkowa', 'Umbilical hernia'), ('tar', 'Rozdzielenie komponentów', 'Component separation'),
               ('thyr', 'Tyreoidektomia', 'Thyroidectomy'), ('ptx', 'Paratyreoidektomia', 'Parathyroidectomy'), ('adr', 'Adrenalektomia', 'Adrenalectomy'),
               ('bcs', 'Leczenie oszczędzające', 'Breast-conserving surgery'), ('mast', 'Mastektomia', 'Mastectomy'), ('ibr', 'Rekonstrukcja natychmiastowa', 'Immediate reconstruction'),
               ('axilla', 'Operacje w pasze', 'Axillary surgery'), ('ktx', 'Przeszczepienie nerki', 'Kidney transplantation'), ('oltx', 'Przeszczepienie wątroby', 'Liver transplantation')]
@@ -469,7 +469,8 @@ def write_outputs(res, parts, out, meta):
     wcsv('zrozumialosc.csv', res['comprehension'])
     wcsv('komentarze.csv', res['comments'])
     n, P = len(parts), res['participants']
-    L = ['# SURGITOME-STUDY — wyniki ankiety (atlas %s, %d pozycji)' % (meta.get('base', CURRENT_BASE), len(ITEMS)), '',
+    n_it = len(ITEMS); n_w = 'pozycje' if n_it % 10 in (2, 3, 4) and n_it % 100 not in (12, 13, 14) else 'pozycji'
+    L = ['# SURGITOME-STUDY — wyniki ankiety (atlas %s, %d %s)' % (meta.get('base', CURRENT_BASE), n_it, n_w), '',
          'Zgłoszeń wczytanych: %d; po usunięciu duplikatów i wyborze ostatniego zgłoszenia każdego kodu — uczestnicy: **%d**.' % (meta['loaded'], n)]
     if meta.get('other_versions'):
         L.append('Zgłoszenia z innej wersji atlasu (analizowane osobno, --wersja): ' + ', '.join('%s: %d' % kv for kv in sorted(meta['other_versions'].items())) + '.')

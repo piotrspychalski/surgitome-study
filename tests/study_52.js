@@ -25,7 +25,7 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   ok(/spośród rodzajów pokazanych w atlasie/.test($('stRes').closest('.stq').textContent),'PL: pytanie o liczbę operacji');
   $('stFieldOther').value='chirurgia naczyniowa'; $('stFieldOther').dispatchEvent(new w.Event('input'));
   $('stDemoNext').click(); await sleep(30); ok(h2(b)==='Które pozycje chcesz ocenić?','wybór pozycji PL: '+h2(b));
-  ok($('stSelCount').textContent==='Zaznaczone: 0 / 45','licznik wyboru: '+$('stSelCount').textContent);
+  ok($('stSelCount').textContent==='Zaznaczone: 0 / 42','licznik wyboru: '+$('stSelCount').textContent);
   $('stSelAll').click(); $('stSelNext').click(); await sleep(30); ok(h2(b)==='Jak oceniać','instrukcja PL: '+h2(b));
   ok(D.querySelectorAll('#stOv .stlist li').length===5,'instrukcja: punktów '+D.querySelectorAll('#stOv .stlist li').length);
   $('stHowGo').click(); await sleep(600);
@@ -36,10 +36,10 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   $('tourNext').click(); await sleep(50); ok($('tour').hidden,'„Gotowe” nie zamyka samouczka');
   // panel oceny jako arkusz
   ok(D.documentElement.classList.contains('study')&&!$('stBar').hidden,'pasek badania');
-  ok($('stRateBtn').textContent==='Oceń'&&$('stFinBtn').textContent==='Zakończ'&&$('stFinBtn').getAttribute('aria-label')==='Zakończ ankietę'&&$('stProgTxt').textContent==='0 / 45'&&$('stProg').getAttribute('aria-label')==='Ocenione: 0 / 45'&&$('stHelpBtn').getAttribute('aria-label')==='Instrukcja','pasek PL (telefon): '+$('stRateBtn').textContent+' | '+$('stFinBtn').textContent+' | '+$('stProgTxt').textContent);
+  ok($('stRateBtn').textContent==='Oceń'&&$('stFinBtn').textContent==='Zakończ'&&$('stFinBtn').getAttribute('aria-label')==='Zakończ ankietę'&&$('stProgTxt').textContent==='0 / 42'&&$('stProg').getAttribute('aria-label')==='Ocenione: 0 / 42'&&$('stHelpBtn').getAttribute('aria-label')==='Instrukcja','pasek PL (telefon): '+$('stRateBtn').textContent+' | '+$('stFinBtn').textContent+' | '+$('stProgTxt').textContent);
   ok(!$('stRate').classList.contains('open'),'arkusz otwarty od razu');
   $('stRateBtn').click(); ok($('stRate').classList.contains('open')&&$('stRateBtn').getAttribute('aria-expanded')==='true','„Oceń” nie otwiera arkusza');
-  ok($('stRNum').textContent==='Pozycja 1 z 45'&&$('stRName').textContent==='Esofagektomia'&&$('stRQ').textContent==='Trójwymiarowe przedstawienie anatomii pooperacyjnej jest trafne','panel PL: '+$('stRNum').textContent+' | '+$('stRQ').textContent);
+  ok($('stRNum').textContent==='Pozycja 1 z 42'&&$('stRName').textContent==='Esofagektomia'&&$('stRQ').textContent==='Trójwymiarowe przedstawienie anatomii pooperacyjnej jest trafne','panel PL: '+$('stRNum').textContent+' | '+$('stRQ').textContent);
   ok(/ma 7 wariantów/.test($('stRVar').textContent)&&$('stRL4').textContent==='bardzo trafne'&&$('stRNAL').textContent==='Poza moją dziedziną / nie potrafię ocenić','teksty skali PL: '+$('stRVar').textContent);
   $('stR2').click(); await sleep(30); ok(/Zapisano/.test($('stRSaved').textContent),'brak „Zapisano”');
   $('stRClose').click(); ok(!$('stRate').classList.contains('open'),'„Zamknij” nie zamyka arkusza');
@@ -49,10 +49,10 @@ const phone=w=>{ Object.defineProperty(w.screen,'width',{value:390}); Object.def
   ok(chip&&chip.querySelector('.stck'),'brak ✓ w menu telefonu'); $('mMenuClose').click();
   // następna pozycja z arkusza zamyka arkusz; liczba wariantów w dopełniaczu (4 warianty)
   $('stRateBtn').click(); $('stRNext').click(); await sleep(500);
-  ok(!$('stRate').classList.contains('open')&&$('stRNum').textContent==='Pozycja 2 z 45'&&/ma 5 wariantów \(dolny pasek\)/.test($('stRVar').textContent),'następna pozycja: '+$('stRNum').textContent+' | '+$('stRVar').textContent);
+  ok(!$('stRate').classList.contains('open')&&$('stRNum').textContent==='Pozycja 2 z 42'&&/ma 5 wariantów \(dolny pasek\)/.test($('stRVar').textContent),'następna pozycja: '+$('stRNum').textContent+' | '+$('stRVar').textContent);
   // przełącznik języka w atlasie (fLang) zmienia ankietę
   $('fLang').click(); await sleep(30);
-  ok(w.__sgStudy.state().lang==='en'&&$('stRNum').textContent==='Item 2 of 45'&&$('stRateBtn').textContent==='Rate','fLang → EN: '+$('stRNum').textContent);
+  ok(w.__sgStudy.state().lang==='en'&&$('stRNum').textContent==='Item 2 of 42'&&$('stRateBtn').textContent==='Rate','fLang → EN: '+$('stRNum').textContent);
   $('fLang').click(); await sleep(30); ok(w.__sgStudy.state().lang==='pl','fLang → PL');
   // pytania końcowe po polsku; SUS w oryginale angielskim z polską notą
   $('stFinBtn').click(); await sleep(30); ok(h2(b)==='Zakończyć ankietę?','potwierdzenie PL: '+h2(b)); $('stFinGo').click(); await sleep(30);

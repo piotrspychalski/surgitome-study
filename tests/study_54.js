@@ -7,7 +7,7 @@ const fails=[]; function ok(c,m){ if(!c) fails.push(m); }
 (async()=>{
   const b=boot({k:'TEST23'}); const {w}=b; await sleep(600);
   const A=w.ANAT, items=w.__sgStudy.items, procs=A.PROCS.map(p=>p.id);
-  ok(items.length===45,'pozycji: '+items.length);
+  ok(items.length===42,'pozycji: '+items.length);
   const added=procs.filter(id=>items.indexOf(id)<0), removed=items.filter(id=>procs.indexOf(id)<0);
   ok(!added.length,'karty atlasu spoza ankiety (dopisz do ST_IDS): '+added.join(', '));
   ok(!removed.length,'pozycje ankiety bez karty w atlasie: '+removed.join(', '));
@@ -19,8 +19,8 @@ const fails=[]; function ok(c,m){ if(!c) fails.push(m); }
     ok(JSON.stringify(inCat.slice(0,flat.length))===JSON.stringify(flat),'podgrupy '+cat+': '+inCat.join(',')+' ≠ '+flat.join(',')); });
   ok(!A.CATS.some(c=>c.id==='trials')&&!A.PROCS.some(p=>p.cat==='trials'||p.split),'badania w ankiecie');
   const mods=A.PROCS.filter(p=>['liver','zakres'].indexOf(p.id)>=0).map(p=>p.id); ok(mods.length===2,'moduły dydaktyczne: '+mods.join(','));
-  // nagłówek pozycji w panelu: moduły oznaczone, numeracja 1…45
-  const P=w.__sgStudy.payload(); ok(P&&P.schema===3&&P.items.length===45&&P.items.filter(x=>x.kind==='module').map(x=>x.id).join(',')==='liver,zakres','payload: '+(P&&P.schema));
+  // nagłówek pozycji w panelu: moduły oznaczone, numeracja 1…42
+  const P=w.__sgStudy.payload(); ok(P&&P.schema===3&&P.items.length===42&&P.items.filter(x=>x.kind==='module').map(x=>x.id).join(',')==='liver,zakres','payload: '+(P&&P.schema));
   ok(P&&P.items.every((x,k)=>x.n===k+1&&x.id===items[k]),'numeracja pozycji w payloadzie');
   ok(P&&P.version.base==='v1.2.0','wersja: '+(P&&JSON.stringify(P.version)));
   console.log('pozycje ankiety = karty atlasu ('+items.length+'), kolejność nawigacji, moduły, schemat 3');

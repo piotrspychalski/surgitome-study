@@ -17,7 +17,7 @@ def test_html():
 HTML_T = test_html()
 HTML = HTML_T + '?k=TEST23'
 # scenariusze atlasu: sesja ankiety od razu w fazie atlasu (bez ekranów ankiety i samouczka)
-ATLAS_STATE = json.dumps({'v': 3, 'base': 'v1.2.0', 'code': 'TEST23', 'access': 'invited', 'lang': 'pl', 'phase': 'atlas', 'sel': None, 'consent': {'at': '2026-12-11T00:00:00Z', 'info': '2026-12-11-1'}, 'started': '2026-12-11T00:00:00Z',
+ATLAS_STATE = json.dumps({'v': 3, 'base': 'v1.2.0', 'code': 'TEST23', 'access': 'invited', 'lang': 'pl', 'phase': 'atlas', 'sel': None, 'consent': {'at': '2026-12-11T00:00:00Z', 'info': '2026-12-16-1'}, 'started': '2026-12-11T00:00:00Z',
     'demo': {}, 'items': {}, 'cur': 'esoph', 'activeMs': 0, 'sus': [None] * 10, 'use': {}, 'open': {'missing': '', 'incorrect': ''}, 'finishedEarly': False, 'tourDone': True, 'submissions': []})
 SENT = []
 def web3forms(r):

@@ -252,7 +252,7 @@ class TestAnaliza(unittest.TestCase):
 
 
 class TestWersje(unittest.TestCase):
-    """Schemat 3 (atlas v1.2.0, 45 pozycji) i odpowiedzi z v1.1.0 w tym samym folderze: analizowane osobno, nie łączone."""
+    """Schemat 3 (atlas v1.2.0, 42 pozycje) i odpowiedzi z v1.1.0 w tym samym folderze: analizowane osobno, nie łączone."""
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp(prefix='surgitome-study-v12-'); d = os.path.join(cls.dir, 'odpowiedzi'); os.makedirs(d)
@@ -262,7 +262,7 @@ class TestWersje(unittest.TestCase):
                       'na': False, 'comment': '', 'ms': 30000 if i in ratings else 0, 'variants': 5, 'variantsSeen': 5 if i in ratings else 0,
                       'ratedAt': sub if i in ratings else None} for n, i in enumerate(ids, 1)]
             return {'study': 'SURGITOME-STUDY', 'schema': 3, 'code': code, 'access': 'invited', 'version': {'base': 'v1.2.0', 'sha': 'b' * 40}, 'lang': 'pl',
-                    'consent': {'at': sub, 'info': '2026-12-11-1'}, 'started': sub, 'submitted': sub, 'submission': 1, 'activeMs': 900000,
+                    'consent': {'at': sub, 'info': '2026-12-16-1'}, 'started': sub, 'submitted': sub, 'submission': 1, 'activeMs': 900000,
                     'demographics': {'role': 'surgeon', 'field': 'hpb', 'yearsSinceSpec': '10-19', 'resectionsPerYear': '50-99', 'country': 'PL', 'usedBefore': True},
                     'selected': sel, 'rated': len(ratings), 'total': len(sel), 'finishedEarly': False, 'items': items, 'ratingMeasure': 'accuracy',
                     'sus': [4, 2] * 5, 'susScore': 75.0, 'susLang': 'en', 'usefulnessSet': 'surgeon', 'usefulness': {'teaching': 5, 'patients': 5, 'imaging': 4, 'recommend': 5},
@@ -289,16 +289,16 @@ class TestWersje(unittest.TestCase):
         self.assertIn("STUDY_BASE = '" + AN.CURRENT_BASE + "'", src)
 
     def test_rozdzielenie_wersji(self):
-        self.assertEqual(len(self.res['items']), 45)
+        self.assertEqual(len(self.res['items']), 42)
         self.assertEqual(len(self.res['participants']), 2)                  # pilotaż v1.1.0 tego samego kodu nie zastępuje ani nie dołącza
         self.assertEqual(dict(self.meta['other_versions']), {'v1.1.0': 1})
         self.assertEqual((self.items['ktx']['oceniajacych_N'], self.items['ktx']['I_CVI']), (2, 1.0))
         self.assertEqual((self.items['dg']['oceniajacych_N'], self.items['dg']['I_CVI']), (2, 0.5))   # bez oceny dg = 1 z v1.1.0
         self.assertEqual(self.items['esoph']['oceniajacych_N'], 0)
         rap = read(os.path.join(self.out, 'raport.md'))
-        self.assertIn('wyniki ankiety (atlas v1.2.0, 45 pozycji)', rap)
+        self.assertIn('wyniki ankiety (atlas v1.2.0, 42 pozycje)', rap)
         self.assertIn('Zgłoszenia z innej wersji atlasu (analizowane osobno, --wersja): v1.1.0: 1.', rap)
-        self.assertIn('z 45)', rap); self.assertIn('Same operacje (43)', rap)
+        self.assertIn('z 42)', rap); self.assertIn('Same operacje (40)', rap)
 
     def test_pilotaz_osobno(self):
         res, meta = AN.main([self.src, '--wersja', 'v1.1.0', '--out', self.out + '-pilotaz', '--bez-weryfikacji'])

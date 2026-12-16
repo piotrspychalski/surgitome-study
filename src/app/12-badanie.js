@@ -1,18 +1,18 @@
   /* ---------- SURGITOME-STUDY: ankieta ekspercka wbudowana w atlas ----------
      Wejście tylko z ?k=KOD (6 znaków, bez 0/O/1/I); w stronie są wyłącznie skróty kodów (12-badanie-kody.js, PBKDF2-HMAC-SHA-256).
      Kod jest od razu usuwany z paska adresu (GoatCounter i nagłówek Referer nie widzą go), a pamiętany w sessionStorage/localStorage.
-     Przebieg: informacja + zgoda → metryczka → instrukcja → atlas z panelem oceny (45 pozycji, skala 1–4 lub „poza moją dziedziną”,
+     Przebieg: informacja + zgoda → metryczka → instrukcja → atlas z panelem oceny (42 pozycje, skala 1–4 lub „poza moją dziedziną”,
      komentarz, czas na pozycji, obejrzane warianty) → SUS, przydatność, pytania otwarte → wysłanie JSON przez Web3Forms (pole data).
      Stan zapisywany na bieżąco w localStorage pod kluczem zależnym od kodu; ponowne wysłanie dozwolone (w analizie liczy się ostatnie).
      Zaczepienia w kodzie atlasu: studyTab (zakładki, menu telefonu), studyLang (setLang), studyKeys (klawisze), studyStart (13-start). */
-  var STUDY_SHA = '__STUDY_SHA__', STUDY_BASE = 'v1.2.0', STUDY_INFO_VER = '2026-12-11-1';
+  var STUDY_SHA = '__STUDY_SHA__', STUDY_BASE = 'v1.2.0', STUDY_INFO_VER = '2026-12-16-1';
   var ST_URL = 'https://api.web3forms.com/submit', ST_KEY = 'fe2f2a94-ba69-47b4-8c24-65c63ec31d85', ST_MAIL = 'piotr.spychalski@gumed.edu.pl';
   var ST_ALPHA = /^[A-HJ-NP-Z2-9]{6}$/, ST_EMAILCODE = /^E-[0-9a-f]{12}$/, ST_IDLE = 180000;
-  // pozycje do oceny (B4): 43 zabiegi + 2 moduły treści — wszystkie karty atlasu poza kategorią „Badania”; kolejność jak w nawigacji
+  // pozycje do oceny (B4): 40 zabiegów + 2 moduły treści — wszystkie karty atlasu poza kategorią „Badania”; kolejność jak w nawigacji
   // (kategoria → podgrupa → karta; tak samo ustawia ANAT.PROCS src/core/99-badanie.js).
   // Lista zamrożona dla wersji badania (STUDY_BASE); tests/study_54.js sprawdza, że pokrywa się z kartami atlasu. Schemat 2 (v1.1.0) miał 31 pozycji.
   var ST_IDS = ['esoph', 'dg', 'gebp', 'gstom', 'sleeve', 'rygb', 'ds', 'chole', 'whip', 'dp', 'hj', 'drain', 'liver', 'lv-guz', 'lv-rh', 'sb', 'witzel',
-    'zakres', 'rh', 'sf', 'lh', 'sig', 'ira', 'ar', 'apr', 'hartmann', 'hrev', 'ileo', 'iclo', 'appy', 'lich', 'tapp', 'tep', 'umb', 'tar', 'acs',
+    'zakres', 'rh', 'sf', 'lh', 'sig', 'ira', 'ar', 'apr', 'hartmann', 'hrev', 'ileo', 'iclo', 'appy', 'lich', 'umb', 'tar',
     'thyr', 'ptx', 'adr', 'bcs', 'mast', 'ibr', 'axilla', 'ktx', 'oltx'];
   var ST_MODULES = { liver: 1, zakres: 1 };
   var ITEMS = ST_IDS.filter(function (id) { return stIdx(id) >= 0; }); // kolejność z ST_IDS (= nawigacja: kategoria → karta), stała w odpowiedziach
@@ -61,7 +61,7 @@
       gatePublic: 'The public version of SURGITOME is freely available at', contact: 'Questions:',
       infoH: 'Participant information', infoLead: 'Expert validation of SURGITOME, a 3D atlas of postoperative anatomy',
       infoAimH: 'Purpose', infoAim: 'We are asking surgeons to assess whether the schematic 3D models in SURGITOME represent postoperative anatomy accurately, and all participants — surgeons, other physicians, medical students, other healthcare professionals and patients — how usable and useful the application is. The results will be used to correct the atlas and will be published in aggregate form.',
-      infoWhatH: 'What you will do', infoWhat: 'After a few questions about you, you will choose which of the 45 items (43 operations and 2 teaching modules) you want to assess — only those will be shown — and rate each of them on a 4-point scale, with an optional comment. At the end there is a short usability questionnaire (System Usability Scale) and a few questions about usefulness. Rating all 45 items takes about 30–40 minutes, fewer items take less. Your answers are saved automatically in this browser, so you can stop and continue later on the same device.',
+      infoWhatH: 'What you will do', infoWhat: 'After a few questions about you, you will choose which of the 42 items (40 operations and 2 teaching modules) you want to assess — only those will be shown — and rate each of them on a 4-point scale, with an optional comment. At the end there is a short usability questionnaire (System Usability Scale) and a few questions about usefulness. Rating all 45 items takes about 30–40 minutes, fewer items take less. Your answers are saved automatically in this browser, so you can stop and continue later on the same device.',
       infoVolH: 'Voluntary participation', infoVol: 'Participation is voluntary and unpaid. You may skip items outside your expertise and stop at any time without giving a reason; answers you have not submitted are not sent.',
       infoDataH: 'Data protection', infoData: 'We do not ask for your name, e-mail address or any other personal data. Your answers are linked only to the code in your invitation link or — if you take part without an invitation — to a pseudonymous code that your browser computes from your e-mail address (one-way hash; the address itself is neither sent nor stored, but anyone who knows it could compute the same code, so the data are pseudonymised rather than anonymous; it also lets us find and delete your answers if you ask us to). They are sent to the investigator’s mailbox via the Web3Forms service, whose notification also shows the sender’s IP address; IP addresses are not entered into the study dataset. Results are reported only in aggregate; free-text comments may be quoted without any identifying information. Please do not write anything about your own health or about identifiable patients in the comments.',
       infoWhoH: 'Investigator', infoWho: 'Piotr Spychalski, MD, PhD — Department of Oncological, Transplant and General Surgery, Medical University of Gdańsk, Poland.',
@@ -140,7 +140,7 @@
       gatePublic: 'Publiczna wersja SURGITOME jest dostępna bezpłatnie pod adresem', contact: 'Pytania:',
       infoH: 'Informacja dla uczestnika', infoLead: 'Ekspercka walidacja SURGITOME — atlasu 3D anatomii pooperacyjnej',
       infoAimH: 'Cel', infoAim: 'Prosimy chirurgów o ocenę, czy schematyczne modele 3D w SURGITOME trafnie przedstawiają anatomię pooperacyjną, a wszystkich uczestników — chirurgów, lekarzy innych specjalności, studentów medycyny, innych profesjonalistów medycznych i pacjentów — o ocenę użyteczności i przydatności aplikacji. Wyniki posłużą do poprawienia atlasu i zostaną opublikowane w formie zbiorczej.',
-      infoWhatH: 'Przebieg', infoWhat: 'Po kilku pytaniach o Ciebie wybierzesz, które z 45 pozycji (43 operacje i 2 moduły dydaktyczne) chcesz ocenić — tylko te zostaną pokazane — i ocenisz każdą w skali 4-stopniowej, z możliwością komentarza. Na końcu jest krótki kwestionariusz użyteczności (System Usability Scale) i kilka pytań o przydatność. Ocena wszystkich 45 pozycji zajmuje ok. 30–40 minut, mniejszej liczby — mniej. Odpowiedzi zapisują się automatycznie w tej przeglądarce, więc możesz przerwać i dokończyć później na tym samym urządzeniu.',
+      infoWhatH: 'Przebieg', infoWhat: 'Po kilku pytaniach o Ciebie wybierzesz, które z 42 pozycji (40 operacji i 2 moduły dydaktyczne) chcesz ocenić — tylko te zostaną pokazane — i ocenisz każdą w skali 4-stopniowej, z możliwością komentarza. Na końcu jest krótki kwestionariusz użyteczności (System Usability Scale) i kilka pytań o przydatność. Ocena wszystkich 45 pozycji zajmuje ok. 30–40 minut, mniejszej liczby — mniej. Odpowiedzi zapisują się automatycznie w tej przeglądarce, więc możesz przerwać i dokończyć później na tym samym urządzeniu.',
       infoVolH: 'Dobrowolność', infoVol: 'Udział jest dobrowolny i nieodpłatny. Możesz pominąć pozycje spoza swojej dziedziny i przerwać w dowolnym momencie bez podawania przyczyny; niewysłane odpowiedzi nie są przekazywane.',
       infoDataH: 'Ochrona danych', infoData: 'Nie prosimy o imię i nazwisko, adres e-mail ani inne dane osobowe. Odpowiedzi są powiązane wyłącznie z kodem z linku w zaproszeniu albo — przy udziale bez zaproszenia — z pseudonimowym kodem, który przeglądarka wylicza z Twojego adresu e-mail (skrót jednokierunkowy; sam adres nie jest wysyłany ani zapisywany, ale znając go, można wyliczyć ten sam kod, więc dane są pseudonimizowane, a nie anonimowe; pozwala to też odnaleźć i usunąć Twoje odpowiedzi na Twoją prośbę). Trafiają do skrzynki badacza przez serwis Web3Forms, którego powiadomienie pokazuje też adres IP nadawcy; adresy IP nie są wprowadzane do danych badania. Wyniki są przedstawiane wyłącznie zbiorczo; odpowiedzi opisowe mogą być cytowane bez informacji identyfikujących. Prosimy nie wpisywać w komentarzach informacji o własnym zdrowiu ani o możliwych do zidentyfikowania pacjentach.',
       infoWhoH: 'Badacz', infoWho: 'dr n. med. Piotr Spychalski — Klinika Chirurgii Onkologicznej, Transplantacyjnej i Ogólnej, Gdański Uniwersytet Medyczny.',
@@ -611,7 +611,7 @@
     return { type: !coarse ? 'desktop' : s < 600 ? 'phone' : 'tablet', viewport: window.innerWidth + 'x' + window.innerHeight, screen: sw + 'x' + sh, touch: !!touch, layout: MOBILE ? 'mobile' : 'desktop' };
   }
   function stPayload() {
-    // schemat 3 (atlas v1.2.0): wszystkie 45 pozycji z flagą selected; ocena, komentarz i czas tylko dla wybranych
+    // schemat 3 (atlas v1.2.0): wszystkie 42 pozycje z flagą selected; ocena, komentarz i czas tylko dla wybranych
     // (schemat 2 = v1.1.0, 31 pozycji o innym zakresie — analizowany osobno)
     var items = ITEMS.map(function (id, n) {
       var p = A.PROCS[stIdx(id)], it = ST.items[id] || {}, sel = stIsSel(id);

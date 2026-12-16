@@ -4,7 +4,7 @@
 // zakończenie wcześniej, SUS/przydatność (walidacja), wysłanie — kompletny payload bez danych osobowych, ponowne wysłanie, błąd wysyłki → pobranie JSON
 const {boot,sleep,stored,toAtlas,TEST_CODE}=require('./badanie_boot.js');
 const fails=[], allErrs=[]; function ok(c,m){ if(!c) fails.push(m); }
-const B4=['esoph','dg','gebp','gstom','sleeve','rygb','ds','chole','whip','dp','hj','drain','liver','lv-guz','lv-rh','sb','witzel','zakres','rh','sf','lh','sig','ira','ar','apr','hartmann','hrev','ileo','iclo','appy','lich','tapp','tep','umb','tar','acs','thyr','ptx','adr','bcs','mast','ibr','axilla','ktx','oltx']; // schemat 3 (atlas v1.2.0): 43 karty + 2 moduły
+const B4=['esoph','dg','gebp','gstom','sleeve','rygb','ds','chole','whip','dp','hj','drain','liver','lv-guz','lv-rh','sb','witzel','zakres','rh','sf','lh','sig','ira','ar','apr','hartmann','hrev','ileo','iclo','appy','lich','umb','tar','thyr','ptx','adr','bcs','mast','ibr','axilla','ktx','oltx']; // schemat 3 (atlas v1.2.0): 43 karty + 2 moduły
 const h2=b=>{ const e=b.D.querySelector('#stOv h2'); return e&&!b.$('stOv').hidden?e.textContent:''; };
 const key=(b,k,t)=>(t||b.D).dispatchEvent(new b.w.KeyboardEvent('keydown',{key:k,bubbles:true}));
 const cur=b=>b.w.ANAT.PROCS[b.w.__sgTest.state().an].id;
@@ -36,7 +36,7 @@ async function answerFinal(b){
   const S0=b.w.__sgStudy.state();
   ok(S0.phase==='atlas'&&$('stOv').hidden,'nie dotarto do atlasu: '+S0.phase);
   ok(S0.demo.role==='resident'&&S0.demo.residentYear==='4'&&S0.demo.yearsSinceSpec===null&&S0.demo.field==='hpb'&&S0.demo.country==='PL'&&S0.demo.countryChoice==='PL'&&S0.demo.usedBefore===false&&S0.demo.specialty===null,'metryczka: '+JSON.stringify(S0.demo));
-  ok(S0.sel&&S0.sel.length===45,'wybór pozycji: '+(S0.sel&&S0.sel.length));
+  ok(S0.sel&&S0.sel.length===42,'wybór pozycji: '+(S0.sel&&S0.sel.length));
   ok(b.D.documentElement.classList.contains('study')&&!$('stBar').hidden&&!$('stRate').hidden,'brak paska / panelu oceny');
   // 3. samouczek po wejściu do atlasu, z krokiem o ocenie; Esc pomija
   await sleep(500); ok(!$('tour').hidden,'samouczek nie wystartował po instrukcji');
@@ -44,19 +44,19 @@ async function answerFinal(b){
   key(b,'Escape'); await sleep(30); ok($('tour').hidden,'Esc nie zamyka samouczka');
   // 4. panel oceny: pozycja 1, pytanie, przypomnienie o wariantach
   ok(cur(b)==='esoph'&&b.w.__sgTest.state().cat==='eso','start nie na pozycji 1 w kategorii: '+cur(b)+' / '+b.w.__sgTest.state().cat);
-  ok($('stRNum').textContent==='Item 1 of 45'&&$('stRName').textContent==='Oesophagectomy','nagłówek panelu: '+$('stRNum').textContent+' | '+$('stRName').textContent);
+  ok($('stRNum').textContent==='Item 1 of 42'&&$('stRName').textContent==='Oesophagectomy','nagłówek panelu: '+$('stRNum').textContent+' | '+$('stRName').textContent);
   ok($('stRQ').textContent==='The 3D representation of the postoperative anatomy is accurate','pytanie: '+$('stRQ').textContent);
   ok(/has 7 variants/.test($('stRVar').textContent)&&!$('stRSeen').hidden,'przypomnienie o 7 wariantach: '+$('stRVar').textContent);
   ok($('stRL2').textContent==='somewhat accurate (major revision needed)'&&$('stRNAL').textContent==='Outside my expertise / cannot judge','etykiety skali');
   // 5. ocena, ✓ na zakładce, postęp
   $('stR3').click(); await sleep(30);
   let it=b.w.__sgStudy.state().items.esoph; ok(it.r===3&&!it.na&&it.at,'ocena 3 nie zapisana: '+JSON.stringify(it));
-  ok($('stProgTxt').textContent==='Rated: 1 / 45','postęp: '+$('stProgTxt').textContent);
+  ok($('stProgTxt').textContent==='Rated: 1 / 42','postęp: '+$('stProgTxt').textContent);
   const tabEso=[...b.D.querySelectorAll('#tabs .tab')].find(t=>t.textContent.indexOf('Oesophagectomy')===0);
   ok(tabEso&&tabEso.querySelector('.stck'),'brak ✓ na zakładce'); ok(/not viewed/.test($('stRSaved').textContent),'brak uwagi o nieobejrzanych wariantach: '+$('stRSaved').textContent);
   ok(stored(b.w).items.esoph.r===3,'ocena nie trafiła do localStorage');
   $('stRNA').click(); await sleep(30); it=b.w.__sgStudy.state().items.esoph;
-  ok(it.na&&it.r===null&&!$('stR3').checked&&$('stProgTxt').textContent==='Rated: 1 / 45','„outside expertise”: '+JSON.stringify(it));
+  ok(it.na&&it.r===null&&!$('stR3').checked&&$('stProgTxt').textContent==='Rated: 1 / 42','„outside expertise”: '+JSON.stringify(it));
   $('stR4').click(); await sleep(30); it=b.w.__sgStudy.state().items.esoph; ok(it.r===4&&!it.na&&!$('stRNA').checked,'ocena po „outside expertise”');
   // 6. komentarz i klawisze w panelu (cyfry/strzałki nie zmieniają zabiegu ani kadru)
   const ta=$('stRCom'); ta.focus(); ta.value='Blind stump too long in the Ivor Lewis side-to-side variant'; ta.dispatchEvent(new b.w.Event('input'));
@@ -71,7 +71,7 @@ async function answerFinal(b){
   ok(it.ms>=4000,'czas na pozycji: '+it.ms);
   // 8. następna / poprzednia pozycja
   $('stRNext').click(); await sleep(500);
-  ok(cur(b)==='dg'&&b.w.__sgTest.state().cat==='upper'&&$('stRNum').textContent==='Item 2 of 45','następna pozycja: '+cur(b));
+  ok(cur(b)==='dg'&&b.w.__sgTest.state().cat==='upper'&&$('stRNum').textContent==='Item 2 of 42','następna pozycja: '+cur(b));
   ok(!$('stR4').checked&&$('stRCom').value==='','panel nie wyczyszczony dla nowej pozycji');
   $('stR2').click(); $('stRPrev').click(); await sleep(500);
   ok(cur(b)==='esoph'&&$('stR4').checked&&$('stRCom').value.indexOf('Blind stump')===0,'powrót do pozycji 1 bez jej oceny');
@@ -91,11 +91,11 @@ async function answerFinal(b){
   const RS=r.w.__sgStudy.state();
   ok(RS&&RS.phase==='atlas'&&r.$('stOv').hidden&&cur(r)==='oltx','wznowienie: '+(RS&&RS.phase)+' / '+cur(r));
   ok(RS.items.esoph.r===4&&RS.items.dg.r===2&&RS.items.esoph.c.indexOf('Blind stump')===0,'wznowienie: oceny');
-  ok(r.$('stProgTxt').textContent==='Rated: 2 / 45','wznowienie: postęp '+r.$('stProgTxt').textContent);
+  ok(r.$('stProgTxt').textContent==='Rated: 2 / 42','wznowienie: postęp '+r.$('stProgTxt').textContent);
   await sleep(500); ok(r.$('tour').hidden,'samouczek pokazany ponownie po wznowieniu');
   // 11. zakończenie wcześniej → potwierdzenie → pytania końcowe; walidacja SUS i przydatności
   r.$('stFinBtn').click(); await sleep(30);
-  ok(h2(r)==='Finish the survey?'&&/rated 2 of 45/.test(r.D.querySelector('#stOv').textContent),'potwierdzenie zakończenia: '+h2(r));
+  ok(h2(r)==='Finish the survey?'&&/rated 2 of 42/.test(r.D.querySelector('#stOv').textContent),'potwierdzenie zakończenia: '+h2(r));
   [...r.D.querySelectorAll('#stOv button')].find(x=>x.textContent==='Continue rating').click(); await sleep(30);
   ok(r.$('stOv').hidden&&r.w.__sgStudy.state().phase==='atlas','„Continue rating” nie wraca do atlasu');
   r.$('stFinBtn').click(); r.$('stFinGo').click(); await sleep(30);
@@ -113,16 +113,16 @@ async function answerFinal(b){
   ok(body['SUS 1–10']==='5 1 5 1 5 1 5 1 5 1'&&body['Rola']==='resident'&&body['SUS']===100,'pola czytelne: '+body['SUS 1–10']+' | '+body['Rola']);
   const need=['study','schema','code','version','lang','device','consent','started','submitted','submission','activeMs','demographics','selected','rated','total','finishedEarly','items','sus','susScore','susLang','susHelp','usefulness','open'];
   ok(need.every(k=>k in p),'brak pól: '+need.filter(k=>!(k in p)));
-  ok(p.study==='SURGITOME-STUDY'&&p.schema===3&&p.selected.length===45&&p.code===TEST_CODE&&p.lang==='en'&&p.version.base==='v1.2.0'&&/^[0-9a-f]{40}/.test(p.version.sha),'nagłówek payloadu: '+JSON.stringify(p.version));
+  ok(p.study==='SURGITOME-STUDY'&&p.schema===3&&p.selected.length===42&&p.code===TEST_CODE&&p.lang==='en'&&p.version.base==='v1.2.0'&&/^[0-9a-f]{40}/.test(p.version.sha),'nagłówek payloadu: '+JSON.stringify(p.version));
   ok(p.device.type==='desktop'&&/^\d+x\d+$/.test(p.device.viewport),'urządzenie: '+JSON.stringify(p.device));
-  ok(p.items.length===45&&JSON.stringify(p.items.map(x=>x.id))===JSON.stringify(B4),'pozycje: '+p.items.length);
+  ok(p.items.length===42&&JSON.stringify(p.items.map(x=>x.id))===JSON.stringify(B4),'pozycje: '+p.items.length);
   const e0=p.items[0], e1=p.items[1], liv=p.items.find(x=>x.id==='liver');
   ok(e0.rating===4&&!e0.na&&e0.comment.indexOf('Blind stump')===0&&e0.variants===7&&e0.variantsSeen===2&&e0.ms>=4000&&e0.kind==='operation'&&e0.n===1&&e0.selected===true,'pozycja 1: '+JSON.stringify(e0));
   ok(e1.rating===2&&liv.kind==='module'&&liv.rating===null&&!liv.na,'pozycje 2 / liver: '+JSON.stringify([e1,liv]));
-  ok(p.rated===2&&p.total===45&&p.finishedEarly===true,'liczba ocenionych');
+  ok(p.rated===2&&p.total===42&&p.finishedEarly===true,'liczba ocenionych');
   ok(JSON.stringify(p.sus)==='[5,1,5,1,5,1,5,1,5,1]'&&p.susScore===100&&p.susLang==='en'&&p.susHelp===null,'SUS: '+p.sus+' → '+p.susScore);
   ok(p.usefulness.teaching===2&&p.usefulness.recommend===5&&Object.keys(p.usefulness).length===4&&p.usefulnessSet==='surgeon'&&p.ratingMeasure==='accuracy'&&p.open.missing==='Stoma reversal','przydatność / pytania otwarte / miara: '+p.usefulnessSet+' '+p.ratingMeasure);
-  ok(Date.parse(p.started)<=Date.parse(p.submitted)&&p.consent.info==='2026-12-11-1'&&p.submission===1,'czasy / wersja informacji');
+  ok(Date.parse(p.started)<=Date.parse(p.submitted)&&p.consent.info==='2026-12-16-1'&&p.submission===1,'czasy / wersja informacji');
   ok(!/@|"ip"|"email"|"name"/i.test(body.data),'dane osobowe w payloadzie');
   ok(h2(r)==='Thank you!','po wysłaniu: '+h2(r));
   // 13. ponowne wysłanie: powrót do atlasu, zmiana oceny, drugie zgłoszenie z numerem 2
@@ -130,7 +130,7 @@ async function answerFinal(b){
   r.$('stR1').click(); r.$('stFinBtn').click(); r.$('stFinGo').click(); await sleep(30);
   ok(r.D.querySelector('input[name=stSus0][value="5"]').checked,'pytania końcowe nie wypełnione ponownie');
   r.$('stSubmit').click(); await sleep(300);
-  const p2=JSON.parse(r.fetches[1].body.data); ok(p2.submission===2&&p2.items[44].rating===1,'drugie zgłoszenie: '+p2.submission);
+  const p2=JSON.parse(r.fetches[1].body.data); ok(p2.submission===2&&p2.items[41].rating===1,'drugie zgłoszenie: '+p2.submission);
   allErrs.push(...r.errs);
   // 14. błąd wysyłki (odpowiedź serwisu i brak sieci): komunikat, pobranie JSON, instrukcja e-mail; stan zachowany
   for(const mode of ['fail','net']){
