@@ -41,5 +41,6 @@ async function run(lang){
   const n=await run('pl')+await run('en');
   if(errs.length) fails.push('błędy strony: '+errs.join(' | '));
   console.log(fails.length?'BŁĘDY:\n  '+fails.slice(0,30).join('\n  '):'', '\nui_78 — wyszukiwarka, dokładna nazwa karty na pierwszym miejscu ('+n+' zapytań):', fails.length?'FAIL '+fails.length:'OK');
+  console.log('errors', JSON.stringify(fails.slice(0,30)));   // ostatnia linia: format sprawdzany w pages.yml (tail -1 | grep 'errors []')
   process.exit(fails.length?1:0);
 })();
