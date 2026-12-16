@@ -19,18 +19,53 @@
         var s = new V3().crossVectors(T, j).normalize();
         tools.push(giaAt(at, j, s, 2 * mk.r + 0.8, mk.r + 0.05, { fire: [i] }));
       } else if (mk.kind === 'line') {
-        var cv = curveOf(mk.pts), L = cv.getLength(), nF = Math.max(1, Math.min(4, Math.round(L / 3.4)));
+        var cv = curveOf(mk.pts), L = cv.getLength(), nF = Math.max(1, Math.min(4, Math.round(L / 3.4))), seq = [];
         for (var f = 0; f < nF; f++) {
           var a = cv.getPointAt(f / nF), b = cv.getPointAt((f + 1) / nF), jj = b.clone().sub(a).normalize();
           var ss = new V3(0, 0, 1); ss.sub(jj.clone().multiplyScalar(ss.dot(jj))).normalize();
           var mid = a.clone().add(b).multiplyScalar(0.5).addScaledVector(ss, -(mk.cutDepth || 0));
-          tools.push(giaAt(mid, jj.clone().negate(), ss, a.distanceTo(b) + 0.7, (mk.cutDepth ? 1.6 : 1.3), { fire: f === nF - 1 ? [i] : [], startAtEnd: true }));
+          seq.push(giaAt(mid, jj.clone().negate(), ss, a.distanceTo(b) + 0.7, (mk.cutDepth ? 1.6 : 1.3), { fire: [], startAtEnd: true }));
         }
+        // fireFromEnd: odpalenia od końca linii (rękaw: od antrum ku kątowi Hisa), ułożenie każdego staplera bez zmian
+        if (mk.fireFromEnd) seq.reverse();
+        seq[seq.length - 1].fire = [i];
+        tools.push.apply(tools, seq);
       }
     });
     return tools;
   }
   function markIdx(an, name) { for (var i = 0; i < an.marks.length; i++) if (an.marks[i].name === name) return i; return -1; }
+  /* Wspólny mechanizm — zespolenie koniec-do-boku staplerem okrężnym (uwaga z formularza 15.12.2026). Karta podaje tylko an.e2sEea:
+     { mark: nazwa znacznika zespolenia (pierścień), anvil: id odcinka, w którego końcu jest kowadełko, body: id odcinka zespalanego bokiem,
+       out: kierunek do operatora (otwór w ścianie „body”), gL: odległość otworu od zespolenia wzdłuż „body” (domyślnie 3) }.
+     Z geometrii znacznika i odcinków: głowica w ścianie „body” zwrócona do kowadełka (oś = oś końca „anvil”), trzon w świetle „body” od otworu;
+     po odpaleniu otwór zamyka stapler liniowy (nowy znacznik „Zamknięcie otworu po staplerze”). Odcinki półprzezroczyste w czasie zespolenia. */
+  function e2sEea(an) {
+    var E = an.e2sEea, mi = markIdx(an, E.mark); if (mi < 0) return [];
+    function pathOf(id) { var o = an.objects.filter(function (x) { return x.id === id; })[0]; return o && ((o.post && o.post.path) || (o.pre && o.pre.path)); }
+    var ap = pathOf(E.anvil), bp = pathOf(E.body); if (!ap || !bp) return [];
+    var mk = an.marks[mi], P = va(mk.pos), R = mk.r || 0.8;
+    var dir = va(ap[ap.length - 2]).sub(va(ap[ap.length - 1])).normalize();   // od zespolenia w głąb końca z kowadełkiem
+    var bc = curveOf(bp), BL = bc.getLength(), t0 = nearestT(bc, P);
+    function tAt(s) { return Math.min(0.999, t0 + s / BL); }
+    // głowica (długość 1) w świetle „body”: gdy „body” nie biegnie wzdłuż osi zespolenia (np. zagięta rura zamostkowa), czoło przesunięte o pół głowicy ku kowadełku
+    var H = bc.getPointAt(nearestT(bc, P.clone().addScaledVector(dir, -0.5))), F = P.clone().addScaledVector(dir, Math.max(0, H.clone().sub(P).dot(dir) + 0.5));
+    var gL = E.gL || 3, G = bc.getPointAt(tAt(gL)), Tg = bc.getTangentAt(tAt(gL)).normalize();
+    var out = va(E.out || [0, 0, 1]); out.sub(Tg.clone().multiplyScalar(out.dot(Tg))).normalize();
+    var W = G.clone().addScaledVector(out, R);   // otwór w ścianie
+    var path = [bc.getPointAt(tAt(1.2)), bc.getPointAt(tAt(gL - 0.7)), G, W, W.clone().addScaledVector(out, 3)].map(function (v) { return v.toArray(); });
+    var zo = -1; an.marks.forEach(function (m, i) { if (m.e2s) zo = i; });   // prepare może być wołane ponownie — bez podwójnego znacznika
+    if (zo < 0) { zo = an.marks.length; an.marks.push({ kind: 'line', e2s: true, name: 'Zamknięcie otworu po staplerze', color: STAPLE, opacity: [[0, 0]], anast: false,
+      pts: [-0.8, 0, 0.8].map(function (k) { return W.clone().addScaledVector(Tg, k).toArray(); }) }); }
+    if (!an.focusVar) an.focusVar = { t: P.clone().lerp(G, 0.5).toArray(), k: E.k || 0.45 };   // kadr „Rekonstrukcja” zbliżony na zespolenie i otwór
+    var j = Tg.clone().addScaledVector(out, -0.5).normalize();   // szczęki wzdłuż „body”, trzon od strony zespolenia i dostępu (szyja / torakotomia), odchylony na zewnątrz
+    // skala staplera: głowica (promień 0,9) i kowadełko mieszczą się w węższym z odcinków (85 % promienia), nie większa niż zwykła
+    var ao = an.objects.filter(function (x) { return x.id === E.anvil; })[0], bo = an.objects.filter(function (x) { return x.id === E.body; })[0];
+    function rOf(o, t) { var s = o && ((o.post && o.post.r) || (o.pre && o.pre.r)); return typeof s === 'function' ? s(t) : 1; }
+    var sc = Math.min(1, 0.85 * Math.min(rOf(ao, 1), rOf(bo, tAt(gL))) / 0.9);
+    return [{ type: 'eea', face: F.toArray(), dir: dir.toArray(), path: path, sc: sc, see: [E.anvil, E.body], reveal: [mi] },
+      giaAt(W.clone().addScaledVector(out, 0.35), j, new V3().crossVectors(Tg, out).normalize(), 2.2, 0.75, { reveal: [zo] })];
+  }
   function anastTools(an) {
     var id = an.id, t = [];
     var LZ = markIdx(an, 'Linia zszywek (stapler liniowy)'), ZO = markIdx(an, 'Zamknięcie otworu po staplerze'), TA = markIdx(an, 'Zamknięcie poprzeczne końców (TA)');
@@ -59,9 +94,10 @@
       t.push(giaAt(an.gebp.at, va(an.gebp.j), va(an.gebp.s), 3.2, 0.7, { side: true, reveal: [LZ] }));
     } else if (an.e2eRing) {
       t.push({ type: 'vloc', ring: an.e2eRing, stitches: 16, reveal: [markIdx(an, 'Szew ręczny koniec-do-końca')] });
-    } else if (id === 'ipaa') { // zbiornik J: trzy odpalenia staplera liniowego, każde odsłania swój odcinek linii zszywek
+    } else if (id === 'ipaa' && !an.extract) { // zbiornik J (z wydobyciem — odpalenia poza brzuchem, an.extract.gia): trzy odpalenia staplera liniowego, każde odsłania swój odcinek linii zszywek
       an.pouchGia.forEach(function (G, i) { var mi = -1; an.marks.forEach(function (mk, j) { if (mk.pouchLine === i) mi = j; }); t.push(giaAt(G.at, va(G.j), va(G.s), G.len, 0.7, { side: true, reveal: [mi] })); });
     }
+    if (an.e2sEea) t = t.concat(e2sEea(an));
     if (an.eea) {
       t.push({ type: 'eea', face: an.eea.face, dir: an.eea.dir, anvil: an.eea.anvil, path: an.eea.path, extract: an.eea.extract, reveal: [markIdx(an, 'Zespolenie okrężne staplerem (EEA)'), markIdx(an, 'Zespolenie staplerem okrężnym na przedniej ścianie odbytnicy')].filter(function (x) { return x >= 0; }) });
     }
@@ -69,11 +105,15 @@
   }
   var ANAST_TEXT = {
     'eso-il-ss': 'Branże staplera w przełyku i rurze żołądkowej — wspólne światło; otwór po staplerze zamknięty szwem. Poniżej zostaje ślepy kikut przełyku.',
+    'eso-il': 'Kowadełko w kikucie przełyku; stapler okrężny wprowadzony przez otwór w rurze żołądkowej — kolec przebija jej ścianę i łączy się z kowadełkiem, stapler zakłada okrężny rząd zszywek. Otwór po staplerze zamknięty staplerem liniowym.',
+    'eso-mck': 'Kowadełko w kikucie przełyku; stapler okrężny wprowadzony przez otwór w rurze żołądkowej — kolec przebija jej ścianę i łączy się z kowadełkiem, stapler zakłada okrężny rząd zszywek. Otwór po staplerze zamknięty staplerem liniowym.',
+    'eso-the': 'Kowadełko w kikucie przełyku; stapler okrężny wprowadzony przez otwór w rurze żołądkowej — kolec przebija jej ścianę i łączy się z kowadełkiem, stapler zakłada okrężny rząd zszywek. Otwór po staplerze zamknięty staplerem liniowym.',
+    'eso-aki': 'Kowadełko w kikucie przełyku; stapler okrężny wprowadzony przez otwór w rurze żołądkowej — kolec przebija jej ścianę i łączy się z kowadełkiem, stapler zakłada okrężny rząd zszywek. Otwór po staplerze zamknięty staplerem liniowym.',
     'eso-mck-ss': 'Branże staplera w przełyku i rurze żołądkowej — wspólne światło; otwór po staplerze zamknięty szwem. Poniżej zostaje ślepy kikut przełyku.',
     'lh-iso': 'Branże staplera w poprzecznicy i esicy — wspólne światło; otwór po staplerze zamknięty szwem ciągłym (typu V-Loc).',
     'lh-anti': 'Branże staplera w obu końcach — wspólne światło; końce zamknięte poprzecznie drugim staplerem liniowym.',
     'gebp': 'Branże staplera liniowego w żołądku i pętli jelita — wspólne światło; otwór po staplerze zamknięty szwem.',
-    'ipaa': 'Stapler liniowy przez otwór w zagięciu pętli — trzy odpalenia — łączy oba ramiona (co najmniej 18 cm) we wspólny zbiornik; kowadełko w dnie zbiornika, stapler okrężny przez odbyt.',
+    'ipaa': 'Kowadełko w szczycie zbiornika (od strony brzucha) połączone z kolcem staplera okrężnego wprowadzonego przez odbyt; kolec przebija środek linii zszywek kanału odbytu.',
     'sb-iso': 'Branże staplera liniowego w obu ramionach — po odpaleniu wspólne światło. Otwór po staplerze zamknięty szwem ciągłym nicią z zadziorami (typu V-Loc).',
     'sb-anti': 'Branże staplera w obu końcach — po odpaleniu wspólne światło; wspólny otwór końców zamknięty poprzecznie drugim staplerem liniowym.',
     'sb-e2e': 'Szew ciągły nicią z zadziorami (typu V-Loc) na całym obwodzie.',
@@ -141,12 +181,27 @@
     an.marks.forEach(function (m) { if (m.anast) m.opacity = [[aStart, 0], [aStart + 0.18, 1]]; });
     if (ana.length && an.eea) {
       var e = ana[0].w, tr = [[e[0], 1], [e[0] + 0.05, 0.3], [e[1] - 0.06, 0.3], [e[1], 1]];
-      an.objects.forEach(function (o) { if (o.id === 'rect' || o.id === 'prox') o.opacity = tr; });
-      // wydobycie: okrężnica półprzezroczysta przy wprowadzaniu kowadełka do światła i wiązaniu szwu kapciuchowego
-      // i dalej, póki kowadełko jest w jej końcu (odłożenie, zespolenie) — kowadełko widoczne w świetle
-      if (an.extract) an.objects.forEach(function (o) { if (o.id === 'prox') o.opacity = [[2.72, 1], [2.76, 0.45], [e[0], 0.45]].concat(tr.slice(1)); });
+      var see = (an.extract && an.extract.see) || ['prox'], X = an.eea.extract;
+      an.objects.forEach(function (o) { if (o.id === 'rect' || see.indexOf(o.id) >= 0) o.opacity = tr; });
+      // wydobycie: okrężnica (zbiornik J: obie pętle) półprzezroczysta od wprowadzania kowadełka do światła i dalej, póki kowadełko jest
+      // w jej końcu (odłożenie, zespolenie) — kowadełko widoczne w świetle
+      if (an.extract && X) { var xs = X.w[0] + (X.d ? X.d[0] : 0.15) - 0.03;
+        an.objects.forEach(function (o) { if (see.indexOf(o.id) >= 0) o.opacity = [[xs, 1], [xs + 0.04, 0.45], [e[0], 0.45]].concat(tr.slice(1)); }); }
     }
+    // e2sEea: odcinki z kowadełkiem i głowicą półprzezroczyste w czasie zespolenia (wcześniejsze klatki przezroczystości bez zmian)
+    ana.forEach(function (tl) {
+      if (tl.type !== 'eea' || !tl.see) return;
+      var w = tl.w, tr2 = [[w[0], 1], [w[0] + 0.05, 0.45], [w[1] - 0.06, 0.45], [w[1], 1]];   // cienka rura: 0,45 — widoczna, głowica prześwituje
+      an.objects.forEach(function (o) { if (tl.see.indexOf(o.id) >= 0) o.opacity = (o.opacity || []).filter(function (k) { return k[0] < w[0]; }).concat(tr2); });
+    });
     an.extractTools = an.extract ? an.extract.tools : [];
+    // zbiornik J budowany poza brzuchem: odpalenia staplera liniowego w oknach z danych (an.extract.gia), każde odsłania swój odcinek linii zszywek,
+    // linie znikają przy odkładaniu zbiornika (w miednicy pojawiają się linie zbiornika ułożonego)
+    if (an.extract && an.extract.gia) an.extractTools = an.extractTools.concat(an.extract.gia.map(function (G, i) {
+      var mi = -1; an.marks.forEach(function (mk, j) { if (mk.exPouchLine === i) mi = j; });
+      var tl = giaAt(G.at, va(G.j), va(G.s), G.len, 0.7, { side: true, reveal: [mi] }); tl.w = G.w; tl.fireT = G.w[0] + 0.6 * (G.w[1] - G.w[0]);
+      if (mi >= 0) { an.marks[mi].opacity = [[tl.fireT - 0.005, 0], [tl.fireT, 1], [3.06, 1], [3.12, 0]]; an.marks[mi].anast = false; }
+      return tl; }));
     an.cutTools = cuts.concat(lates); an.commonCuts = cuts.length; an.anastTools = ana; an.anastText = ANAST_TEXT[an.id] || null;
     // TK: zawartość światła i opisy
     an.ctMap = {}; an.ctNames = {};
@@ -218,14 +273,16 @@
         { id: 'odtw', name: 'Odtworzenie', vals: [{ id: 'b1', name: 'Billroth I', title: 'Zespolenie żołądkowo-dwunastnicze' }, { id: 'b2', name: 'Billroth II', title: 'Zespolenie żołądkowo-jelitowe na pętli' },
           { id: 'b2br', name: 'Billroth II + Braun', title: 'Billroth II z zespoleniem Brauna' }, { id: 'ry', name: 'Roux-en-Y', title: 'Rekonstrukcja Roux-en-Y' }] }];
       // bariatria (7.12.2026): 3 karty zamiast 5 — „Bypass żołądkowy” (dawne rygb + oagb) i „Dywersja żółciowo-trzustkowa” (dawne ds + bpd); ANAT.ALIAS niżej
+      // 16.12.2026: karta „Bypass” (bez „żołądkowy”); SADI-S przeniesiony z „Dywersji” do „Bypassu” (oś „Zespolenie”)
       var AX_BYP = [{ id: 'zesp', name: 'Zespolenie', vals: [{ id: 'ry', name: 'Roux-en-Y (RYGB)', title: 'Dwa zespolenia: żołądkowo-jelitowe i jelitowo-jelitowe' },
-        { id: 'oagb', name: 'Jednozespoleniowe (OAGB)', title: 'Jedno zespolenie z pętlą jelita czczego (MGB)' }] }];
+        { id: 'oagb', name: 'Jednozespoleniowe (OAGB)', title: 'Wyłączenie żołądkowo-jelitowe na pętli omega (OAGB / MGB)' },
+        { id: 'sadis', name: 'SADI-S', title: 'Przełączenie dwunastnicze: rękaw, jedno zespolenie' }] }];
       var AX_DYW = [{ id: 'rodzaj', name: 'Rodzaj', vals: [{ id: 'scop', name: 'Scopinaro', title: 'Resekcja dystalna żołądka, pętla Roux' },
-        { id: 'bpdds', name: 'BPD-DS', title: 'Przełączenie dwunastnicze: rękaw, pętla Roux' }, { id: 'sadis', name: 'SADI-S', title: 'Przełączenie dwunastnicze: rękaw, jedno zespolenie' }] }];
+        { id: 'bpdds', name: 'BPD-DS', title: 'Przełączenie dwunastnicze: rękaw, pętla Roux' }] }];
       /* przełyk (autor 7.12.2026): jedna karta „Esofagektomia” z osiami „Operacja” × „Zespolenie”; zespolenie (koniec-do-boku / bok-do-boku)
          tylko w Ivorze Lewisie i McKeownie — przy pozostałych operacjach oś ukryta (nie dotyczy); identyfikatory wariantów bez zmian */
       var AX_ESO = [{ id: 'op', name: 'Operacja', vals: [{ id: 'il', name: 'Ivor Lewis', title: 'Zespolenie w klatce piersiowej' }, { id: 'mck', name: 'McKeown', title: 'Z trzech dostępów, zespolenie na szyi' },
-          { id: 'the', name: 'Przezrozworowa (Orringer)', title: 'Bez torakotomii, zespolenie na szyi' }, { id: 'aki', name: 'Akiyama', title: 'Wąska rura żołądkowa za mostkiem' }, { id: 'col', name: 'Interpozycja okrężnicy', title: 'Przeszczep okrężniczy za mostkiem' }] },
+          { id: 'the', name: 'Przezrozworowa (Orringer)', title: 'Bez torakotomii, zespolenie na szyi' }, { id: 'aki', name: 'Akiyama', title: 'Wąska rura żołądkowa za mostkiem' }, { id: 'col', name: 'Interpozycja okrężnicy', title: 'Graft z okrężnicy za mostkiem' }] },
         { id: 'zesp', name: 'Zespolenie', vals: [{ id: 'kdb', name: 'Koniec-do-boku' }, { id: 'bdb', name: 'Bok-do-boku', title: 'Stapler liniowy; ślepy kikut przełyku' }] }];
       var esoP = multi('eso', 'esoph', 'Esofagektomia', 'Esofagektomia — operacja i zespolenie', [P(esoAnat('il'), 'Ivor Lewis, koniec-do-boku', { op: 'il', zesp: 'kdb' }),
         P(esoAnat('il', true), 'Ivor Lewis, bok-do-boku', { op: 'il', zesp: 'bdb' }), P(esoAnat('mck'), 'McKeown, koniec-do-boku', { op: 'mck', zesp: 'kdb' }),
@@ -239,12 +296,14 @@
           P(B2, 'Dystalna, Billroth II', { zakres: 'dyst', odtw: 'b2' }, 'dg'), P(B2BR, 'Dystalna, Billroth II + Braun', { zakres: 'dyst', odtw: 'b2br' }, 'dg'),
           P(DGRY, 'Dystalna, Roux-en-Y', { zakres: 'dyst', odtw: 'ry' }, 'dg'), P(TG, 'Całkowita, Roux-en-Y', { zakres: 'calk', odtw: 'ry' }, 'tg')], AX_GAS, true),
         one(SLV, 'Rękawowa resekcja (sleeve)', 'Rękawowa resekcja żołądka (sleeve gastrectomy)'),
-        multi('upper', 'rygb', 'Bypass żołądkowy', 'Pomostowanie żołądkowe (bypass) — rodzaj zespolenia', [P(RYGB, 'Roux-en-Y (RYGB)', { zesp: 'ry' }),
-          P(OAGB, 'Jednozespoleniowy (OAGB)', { zesp: 'oagb' })], AX_BYP, true),
+        multi('upper', 'rygb', 'Bypass', 'Pomostowanie (bypass) — rodzaj zespolenia', [P(RYGB, 'Roux-en-Y (RYGB)', { zesp: 'ry' }),
+          P(OAGB, 'Jednozespoleniowy (OAGB)', { zesp: 'oagb' }), P(SADIS, 'SADI-S', { zesp: 'sadis' }, 'ds')], AX_BYP, true),
         one(GEBP, 'Gastroenterostomia omijająca', 'Gastroenterostomia omijająca'),
         multi('upper', 'gstom', 'Gastrostomia', 'Gastrostomia — warianty', [P(gstomAnat(true), 'PEG'), P(gstomAnat(false), 'Stamm')]),
         multi('upper', 'ds', 'Dywersja żółciowo-trzustkowa', 'Dywersja żółciowo-trzustkowa — rodzaj operacji', [P(SCOP, 'Scopinaro (BPD)', { rodzaj: 'scop' }),
-          P(BPDDS, 'BPD-DS', { rodzaj: 'bpdds' }), P(SADIS, 'SADI-S', { rodzaj: 'sadis' })], AX_DYW),   // piśmiennictwo: wspólne „ds” + wariantu (do czasu v.base)
+          P(BPDDS, 'BPD-DS', { rodzaj: 'bpdds' }, 'ds')], AX_DYW, true),
+          // piśmiennictwo: wariantu i dawnej karty „ds” (v.base — wspólne pozycje przełączenia dwunastniczego przy BPD-DS i SADI-S; Scopinaro: tylko „bpd”)
+          // SADI-S od 16.12.2026 w karcie „Bypass” (standard wytycznych), v.base 'ds' zostaje
         // jedna karta zamiast dawnych whip i pppd, jedna zamiast hj i cdd (ANAT.ALIAS niżej, docs/TECHNICAL.md); 4. argument P — dawna karta wariantu (v.base)
         multi('hpb', 'whip', 'Pankreatoduodenektomia', 'Pankreatoduodenektomia — zakres i zespolenie trzustkowe', [P(whipple(false, false), 'Whipple, PJ + HJ + GJ', { zakres: 'klas', zesp: 'pj' }, 'whip'),
           P(whipple(false, true), 'Whipple, PG + HJ + GJ', { zakres: 'klas', zesp: 'pg' }, 'whip'), P(whipple(true, false), 'PPPD, PJ + HJ + DJ', { zakres: 'ppd', zesp: 'pj' }, 'pppd'),
@@ -354,7 +413,7 @@
     // dawne id kart scalonych w jedną (osie wariantów): stare id → [id karty, id wariantu] — ulubione zapisane pod starym id trafiają do nowej karty
     ALIAS: { ipaa: ['ira', 'ipaa'], tcei: ['ira', 'stc'], oagb: ['rygb', 'oagb'], bpd: ['ds', 'bpd'], tg: ['dg', 'tg'], pppd: ['whip', 'pppd-pj'], cdd: ['hj', 'cdd'] },
     checkAxes: checkAxes,
-    resectionFor: resectionFor, COL: COL, BODY: BODY, ACCESS: ACCESS, curveOf: curveOf, buildTube: buildTube, nearestT: nearestT, papillaPoint: papillaPoint, V: V, endoGeometries: endoGeometries,
+    resectionFor: resectionFor, COL: COL, BODY: BODY, GAM: BODY, ACCESS: ACCESS, curveOf: curveOf, buildTube: buildTube, nearestT: nearestT, papillaPoint: papillaPoint, V: V, endoGeometries: endoGeometries,
     // klocki dla modułu badań (09-badania.js); tylko funkcje i krzywe
     _lib: { prepare: prepare, rhAnat: rhAnat, mesoRight: mesoRight, mesoLeft: mesoLeft, colObj: colObj, tiObj: tiObj, appObj: appObj, ringOn: ringOn, L: L, sub: sub, flat: flat, profile: profile, sm01: sm01,
       C_COL: C_COL, COL_R: COL_R, colT: ct, colors: function () { return { COL: COL, COLC: COLC, MUC: MUC, MUC_C: MUC_C, STAPLE: STAPLE, SUT: SUT }; },

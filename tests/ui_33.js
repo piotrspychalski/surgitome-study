@@ -41,6 +41,12 @@ const key=(k,el)=>(el||w.document).dispatchEvent(new w.KeyboardEvent('keydown',{
   ok(b&&/^SURGITOME-STUDY — uwaga: Hemikolektomia prawa/.test(b.subject)&&b.from_name==='SURGITOME-STUDY','temat uwagi STUDY: '+(b&&b.subject));
   ok(b&&/^v1\.2\.0 \/ \S+$/.test(b['Wersja STUDY']||''),'brak wersji STUDY w uwadze: '+(b&&b['Wersja STUDY']));
   ok(/Dziękuję/.test($('fbStatus').textContent),'brak potwierdzenia wysyłki'); await sleep(1900); ok($('fb').hidden,'formularz nie zamyka się po wysłaniu');
+  // w polu e-mail słowo zamiast adresu (np. hasło) → dopisane na końcu uwagi, bez pola email (Web3Forms uznałby wysyłkę za spam)
+  $('fbBtn').click(); await sleep(30); $('fbMsg').value='Uwaga z hasłem'; $('fbMail').value='slowo_testowe';
+  $('fbForm').dispatchEvent(new w.Event('submit',{cancelable:true})); await sleep(80);
+  const b2=sent[1]&&sent[1].body; console.log('bez adresu:',b2&&b2['Uwaga'],'| email:',b2&&b2.email);
+  ok(b2&&b2['Uwaga']==='Uwaga z hasłem slowo_testowe'&&!('email' in b2)&&!('replyto' in b2),'słowo z pola e-mail nie trafiło na koniec uwagi albo poszło jako adres');
+  await sleep(1900);
   // błąd sieci → link do programu pocztowego
   mode='fail'; $('fbBtn').click(); $('fbMsg').value='Druga uwaga'; $('fbForm').dispatchEvent(new w.Event('submit',{cancelable:true})); await sleep(80);
   const a=$('fbStatus').querySelector('a'); console.log('po błędzie:',$('fbStatus').textContent.slice(0,60),'|',a&&a.href.slice(0,70));

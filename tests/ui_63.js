@@ -33,15 +33,18 @@ const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,b
   // --- karty: 3 zamiast 5, osie, identyfikatory wariantów, dawne id kart
   const BAR=A.PROCS.filter(p=>p.cat==='bar');
   ok(BAR.map(p=>p.id).join()==='sleeve,rygb,ds','kategoria Bariatria: '+BAR.map(p=>p.id));
-  ok(BAR.map(p=>p.short).join('|')==='Rękawowa resekcja (sleeve)|Bypass żołądkowy|Dywersja żółciowo-trzustkowa','nazwy kart: '+BAR.map(p=>p.short).join('|'));
+  ok(BAR.map(p=>p.short).join('|')==='Rękawowa resekcja (sleeve)|Bypass|Dywersja żółciowo-trzustkowa','nazwy kart: '+BAR.map(p=>p.short).join('|'));
   ok(!P('oagb')&&!P('bpd'),'dawne karty oagb/bpd nadal są na liście');
   ok(JSON.stringify(A.ALIAS.oagb)==='["rygb","oagb"]'&&JSON.stringify(A.ALIAS.bpd)==='["ds","bpd"]','ANAT.ALIAS: '+JSON.stringify(A.ALIAS));
   const BY=P('rygb'), DY=P('ds');
   ok(!P('sleeve').axes&&P('sleeve').variants.length===1,'rękaw: karta bez zmian');
-  ok(BY.axes.map(a=>a.id+':'+a.vals.map(q=>q.id).join('/')).join(' ')==='zesp:ry/oagb'&&BY.axes[0].name==='Zespolenie','bypass: oś '+JSON.stringify(BY.axes));
-  ok(BY.variants.map(v=>v.id+'='+v.ax.zesp).join()==='rygb=ry,oagb=oagb'&&BY.refsByVariant,'bypass: warianty '+BY.variants.map(v=>v.id));
-  ok(DY.axes.map(a=>a.id+':'+a.vals.map(q=>q.id).join('/')).join(' ')==='rodzaj:scop/bpdds/sadis'&&DY.axes[0].name==='Rodzaj','dywersja: oś '+JSON.stringify(DY.axes));
-  ok(DY.variants.map(v=>v.id+'='+v.ax.rodzaj).join()==='bpd=scop,bpdds=bpdds,sadis=sadis','dywersja: warianty '+DY.variants.map(v=>v.id));
+  ok(BY.axes.map(a=>a.id+':'+a.vals.map(q=>q.id).join('/')).join(' ')==='zesp:ry/oagb/sadis'&&BY.axes[0].name==='Zespolenie','bypass: oś '+JSON.stringify(BY.axes));
+  ok(BY.variants.map(v=>v.id+'='+v.ax.zesp).join()==='rygb=ry,oagb=oagb,sadis=sadis'&&BY.refsByVariant,'bypass: warianty '+BY.variants.map(v=>v.id));
+  ok(DY.axes.map(a=>a.id+':'+a.vals.map(q=>q.id).join('/')).join(' ')==='rodzaj:scop/bpdds'&&DY.axes[0].name==='Rodzaj','dywersja: oś '+JSON.stringify(DY.axes));
+  ok(DY.variants.map(v=>v.id+'='+v.ax.rodzaj).join()==='bpd=scop,bpdds=bpdds','dywersja: warianty '+DY.variants.map(v=>v.id));
+  // v.base: wspólne piśmiennictwo przełączenia dwunastniczego (BIB.P.ds) przy BPD-DS i SADI-S (od 16.12.2026 w karcie „Bypass”), Scopinaro — tylko własne (BIB.P.bpd)
+  ok(BY.variants.find(v=>v.id==='sadis').base==='ds'&&!BY.variants.find(v=>v.id==='rygb').base,'bypass: v.base SADI-S '+BY.variants.map(v=>v.id+'='+v.base));
+  ok(DY.refsByVariant&&DY.variants.map(v=>v.id+'='+(v.base||'-')).join()==='bpd=-,bpdds=ds','dywersja: v.base '+DY.variants.map(v=>v.id+'='+v.base));
   // dostęp: każdy wariant ma slajd „Dostęp” z własnym zestawem (przełączenie dwunastnicze — wspólny ACCESS.ds)
   const ACCV={sleeve:'sleeve',rygb:'rygb',oagb:'oagb',bpd:'bpd',bpdds:'ds',sadis:'ds'};
   BAR.forEach(p=>p.variants.forEach(v=>ok(v.access===ACCV[v.id],v.id+': klucz dostępu '+v.access)));
@@ -83,12 +86,12 @@ const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,b
   $('accChange').click(); await sleep(100); key(w,'2'); await sleep(200); ok(w.localStorage.getItem('surgitome-dostep')==='rob','rękaw: klawisz 2 nie wybiera robota (drugiego widocznego przycisku)');
   key(w,'3'); await sleep(100); ok(w.localStorage.getItem('surgitome-dostep')==='rob','rękaw: klawisz 3 wybiera nieoferowany dostęp');
 
-  // --- „Bypass żołądkowy”: jedna oś „Zespolenie”; zmiana osi zmienia wariant, kadr „Dostęp” — zestaw wariantu
-  let lbl=await search(w,'bypass żołądkowy'); ok(card()==='rygb'&&vid()==='rygb','wyszukanie „bypass żołądkowy”: '+card()+'/'+vid()+' ('+lbl+')');
+  // --- „Bypass” (16.12.2026 bez „żołądkowy”): jedna oś „Zespolenie”; zmiana osi zmienia wariant, kadr „Dostęp” — zestaw wariantu
+  let lbl=await search(w,'Pomostowanie (bypass)'); ok(card()==='rygb'&&vid()==='rygb','wyszukanie „Pomostowanie (bypass)”: '+card()+'/'+vid()+' ('+lbl+')');
   ok(set()==='olr','RYGB: zły zestaw przycisków '+set());
   key(w,'1'); await sleep(300); await toFrame(4);
   ok($('variants').classList.contains('axes')&&groups().length===1&&groups()[0].querySelector('.vlabel').textContent==='Zespolenie','bypass: brak osi „Zespolenie”');
-  ok(groups()[0].querySelectorAll('.vbtn').length===2&&pressed()==='ry','bypass: przyciski osi '+pressed());
+  ok(groups()[0].querySelectorAll('.vbtn').length===3&&pressed()==='ry','bypass: przyciski osi '+pressed());
   const gc=[]; w.goatcounter={count:o=>gc.push(o.path)};
   await click(vbtn('zesp','oagb')); ok(vid()==='oagb'&&pressed()==='oagb','bypass → OAGB: '+vid()+' '+pressed());
   await sleep(2200); ok(String(gc.pop()).replace(/^study\//,'')==='zabieg/rygb/oagb','ścieżka statystyk OAGB: '+gc);
@@ -103,34 +106,57 @@ const key=(w,k)=>w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,b
   // --- „Dywersja żółciowo-trzustkowa”: oś „Rodzaj”; Scopinaro bez robota, otwarty — cięcie; BPD-DS i SADI-S — robot 6 portów
   lbl=await search(w,'Scopinaro'); await sleep(300); ok(card()==='ds'&&vid()==='bpd','wyszukanie „Scopinaro”: '+card()+'/'+vid()+' ('+lbl+')');
   ok(set()==='ol-','BPD Scopinaro: zły zestaw przycisków '+set());
+  const DS1993=/New Type of Gastrectomy/;   // marceau1993 — wspólna pozycja DS (BIB.P.ds)
+  ok(/Scopinaro N/.test(refs())&&/Parrott/.test(refs())&&!DS1993.test(refs())&&!/Sánchez-Pernaute|Hess DS/.test(refs()),'piśmiennictwo Scopinaro (tylko własne): '+refs().slice(0,240));
   key(w,'1'); await sleep(300); w.__sgTest.at(-0.02); const s2=w.__sgTest.model().access.sets.open;
   ok(s2.g.visible&&s2.cuts.length===1&&s2.cuts[0].wm.visible,'BPD: brak cięcia pośrodkowego');
-  await toFrame(4); ok(groups().length===1&&groups()[0].querySelector('.vlabel').textContent==='Rodzaj'&&groups()[0].querySelectorAll('.vbtn').length===3&&pressed()==='scop','dywersja: oś „Rodzaj” '+pressed());
-  await click(vbtn('rodzaj','sadis')); ok(vid()==='sadis'&&pressed()==='sadis','dywersja → SADI-S: '+vid());
-  ok(/Sánchez-Pernaute/.test(refs())&&/Parrott/.test(refs())&&!/Scopinaro N|Hess DS/.test(refs()),'piśmiennictwo SADI-S (wspólne DS + wariantu)');
+  await toFrame(4); ok(groups().length===1&&groups()[0].querySelector('.vlabel').textContent==='Rodzaj'&&groups()[0].querySelectorAll('.vbtn').length===2&&pressed()==='scop','dywersja: oś „Rodzaj” '+pressed());
+  // SADI-S (16.12.2026) w karcie „Bypass”, oś „Zespolenie”
+  lbl=await search(w,'SADI-S'); await sleep(300); ok(card()==='rygb'&&vid()==='sadis','wyszukanie „SADI-S”: '+card()+'/'+vid()+' ('+lbl+')');
+  await toFrame(4); ok(pressed()==='sadis','bypass → SADI-S: '+pressed());
+  ok(/Sánchez-Pernaute/.test(refs())&&/Parrott/.test(refs())&&DS1993.test(refs())&&!/Scopinaro N|Hess DS/.test(refs()),'piśmiennictwo SADI-S (wspólne DS + wariantu)');
   await toFrame(0); ok(set()==='olr','SADI-S: zły zestaw przycisków w kadrze „Dostęp” '+set());
   key(w,'3'); await sleep(300); w.__sgTest.at(-0.02); let s3=w.__sgTest.model().access.sets.rob;
   ok(s3.g.visible&&vis(s3)===6,'SADI-S: zły zestaw portów robota');
   lbl=await search(w,'BPD-DS'); await sleep(300); ok(card()==='ds'&&vid()==='bpdds','wyszukanie „BPD-DS”: '+card()+'/'+vid()+' ('+lbl+')');
   key(w,'3'); await sleep(300); w.__sgTest.at(-0.02); s3=w.__sgTest.model().access.sets.rob;
   console.log('BPD-DS — robot, widoczne porty:',vis(s3)); ok(s3.g.visible&&vis(s3)===6,'BPD-DS: zły zestaw portów robota');
+  ok(/Hess DS/.test(refs())&&DS1993.test(refs())&&!/Scopinaro N|Sánchez-Pernaute/.test(refs()),'piśmiennictwo BPD-DS (wspólne DS + wariantu): '+refs().slice(0,240));
   // przełączenie z wariantu z robotem na Scopinaro (bez robota) — okno wyboru bez robota, bez błędów
-  await toFrame(4); await click(vbtn('rodzaj','scop')); ok(vid()==='bpd','dywersja → Scopinaro: '+vid()); await toFrame(0); ok(set()==='ol-','Scopinaro po zmianie osi: '+set());
+  await toFrame(4); await click(vbtn('rodzaj','scop')); ok(vid()==='bpd','dywersja → Scopinaro: '+vid()); ok(!DS1993.test(refs()),'Scopinaro po zmianie osi: wspólna pozycja DS'); await toFrame(0); ok(set()==='ol-','Scopinaro po zmianie osi: '+set());
+
+  // --- endoskopia (autor 11.12.2026): Scopinaro, BPD-DS i SADI-S — druga droga „Kanał wspólny” z napisem końcowym; w SADI-S ta sama nazwa
+  //     w oknie wyboru i na pasku u góry (dawniej okno: „Pętla odprowadzająca”). Gastroenterostomia, OAGB, RYGB — inne kategorie, tu nie sprawdzane.
+  { const find=id=>{ for(let i=0;i<A.PROCS.length;i++){ const j=A.PROCS[i].variants.findIndex(v=>v.id===id); if(j>=0) return [i,j]; } return [-1,-1]; };
+    const CCE='Kanał wspólny — dalej poza zakresem modelu', frame=()=>sleep(60);
+    for(const id of ['bpd','bpdds','sadis']){ const [i,j]=find(id), b=A.PROCS[i].variants[j].routePost.branches;
+      ok(b.length===2&&b[1].label==='Kanał wspólny'&&b[1].endText===CCE&&b[0].endText==='Brodawka Vatera w polu widzenia',id+': drogi '+b.map(x=>x.label+' / '+x.endText).join(' | '));
+      ok(b[1].steps.length===1&&b[1].steps[0].obj===(id==='sadis'?'eff':'cc')&&!('to' in b[1].steps[0]),id+': droga „dalej w dół” zmieniona: '+JSON.stringify(b[1].steps)); }
+    const [i,j]=find('sadis'); w.__sgTest.open(i,j,0); const fe=w.__sgTest.frames().findIndex(f=>f.kind==='endo'); w.__sgTest.open(i,j,fe); await frame();
+    const RS=w.__sgTest.model().routes.post, sc=$('scrub');
+    sc.dispatchEvent(new w.Event('pointerdown')); sc.value=String(Math.round(RS.list[0].prefixS/RS.list[0].total*1000)-20); sc.dispatchEvent(new w.Event('input')); sc.dispatchEvent(new w.Event('change'));
+    $('btnPlay').click(); for(let k=0;k<80&&$('choice').hidden;k++) await frame();
+    const cb=[...$('choiceBtns').querySelectorAll('.choicebtn b')].map(x=>x.textContent);
+    ok(!$('choice').hidden&&cb.join('|')==='Pętla doprowadzająca|Kanał wspólny','SADI-S: okno wyboru drogi „'+cb.join('|')+'”');
+    const bt=$('choiceBtns').querySelectorAll('.choicebtn'); if(bt[1]) bt[1].click(); await frame();
+    sc.dispatchEvent(new w.Event('pointerdown')); sc.value='998'; sc.dispatchEvent(new w.Event('input')); sc.dispatchEvent(new w.Event('change')); await frame(); await frame();
+    ok($('hudSeg').textContent==='Kanał wspólny','SADI-S: pasek u góry na końcu drugiej drogi „'+$('hudSeg').textContent+'”');
+    ok(!$('hudEnd').hidden&&$('hudEnd').textContent===CCE,'SADI-S: napis końcowy „'+$('hudEnd').textContent+'” (ukryty: '+$('hudEnd').hidden+')'); }
 
   // --- ulubione zapisane pod dawnym id
   w=boot({fav:['oagb','bpd','sleeve']}); await sleep(300);
   w.document.querySelector('#cats .catfav').click(); await sleep(450);
   const favTabs=[...w.document.querySelectorAll('#tabs .tab span:first-child')].map(s=>s.textContent);
-  ok(favTabs.join('|')==='Bypass żołądkowy|Dywersja żółciowo-trzustkowa|Rękawowa resekcja (sleeve)','ulubione po scaleniu kart: '+favTabs.join('|'));
+  ok(favTabs.join('|')==='Bypass|Dywersja żółciowo-trzustkowa|Rękawowa resekcja (sleeve)','ulubione po scaleniu kart: '+favTabs.join('|'));
 
   // --- EN
   w=boot({lang:'en'}); await sleep(300); await search(w,'sleeve gastrectomy'); key(w,'1'); await sleep(200);
   const te=w.document.getElementById('capTitle').textContent, tx=w.document.getElementById('capText').textContent;
   console.log('EN:',te,'|',tx.slice(0,60)); ok(te==='Laparoscopic approach'&&!/[ąćęłńóśźż]/i.test(tx),'EN: opis dostępu nieprzetłumaczony');
   const tabsEn=[...w.document.querySelectorAll('#tabs .tab span:first-child')].map(s=>s.textContent);
-  ok(tabsEn.includes('Gastric bypass')&&tabsEn.includes('Biliopancreatic diversion'),'EN: nazwy kart '+tabsEn.join('|'));
+  ok(tabsEn.includes('Bypass')&&tabsEn.includes('Biliopancreatic diversion'),'EN: nazwy kart '+tabsEn.join('|'));
   await search(w,'SADI-S'); { const st=w.document.querySelector('.step[data-i="4"]'); if(st) st.click(); await sleep(450); }
   const lab=[...w.document.querySelectorAll('#variants .vlabel')].map(x=>x.textContent).join('|'), vb=[...w.document.querySelectorAll('#variants .vbtn')].map(x=>x.textContent+(x.title?' ('+x.title+')':'')).join('|');
-  console.log('EN oś:',lab,'|',vb); ok(lab==='Type'&&!/[ąćęłńóśźż]/i.test(vb),'EN: oś dywersji nieprzetłumaczona: '+lab+' '+vb);
+  console.log('EN oś:',lab,'|',vb); ok(lab==='Anastomosis'&&!/[ąćęłńóśźż]/i.test(vb),'EN: oś bypassu (SADI-S) nieprzetłumaczona: '+lab+' '+vb);
   console.log('errors',JSON.stringify(errs.concat(fails))); process.exit(0);
 })();

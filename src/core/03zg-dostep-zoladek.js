@@ -45,7 +45,7 @@
   var DG_END = 'Zespolenie wewnątrzbrzuszne, preparat wydobyty w worku przez cięcie Pfannenstiela.';
   ACCESS.dg = { target: [1.8, 1.6, 0.6], cam: camUp(0.96),
     open: openSet({ title: 'Dostęp otwarty: laparotomia pośrodkowa górna', short: 'laparotomia pośrodkowa górna',
-      text: 'Laparotomia pośrodkowa górna, od wyrostka mieczykowatego do pępka. Dostęp do żołądka, dwunastnicy i pól węzłowych (limfadenektomia D2); retraktor samotrzymający unosi łuki żebrowe.',
+      text: 'Laparotomia pośrodkowa górna, od wyrostka mieczykowatego do pępka. Dostęp do żołądka, dwunastnicy i grup węzłów chłonnych (limfadenektomia D2); retraktor samotrzymający unosi łuki żebrowe.',
       cuts: [midCut(8.3, -4.6, 'Laparotomia pośrodkowa górna', 'od wyrostka mieczykowatego do pępka')] }),
     lap: upLap(DG_END), rob: upRob(DG_END) };
   var TG_END = 'Zespolenie przełykowo-jelitowe wewnątrzbrzuszne, preparat wydobyty w worku przez cięcie Pfannenstiela.';
@@ -61,12 +61,11 @@
     open: openSet({ title: 'Dostęp otwarty: laparotomia pośrodkowa górna', short: 'krótka laparotomia pośrodkowa górna',
       text: 'Krótka laparotomia pośrodkowa górna, nad pępkiem. Dostęp do krzywizny większej trzonu żołądka i pętli jelita czczego za więzadłem Treitza; pętla podciągnięta przedokrężniczo, zespolenie bok-do-boku staplerem liniowym.',
       cuts: [midCut(6.6, -4.4, 'Laparotomia pośrodkowa górna', 'krótka, nad pępkiem', 0.7)] }),
-    lap: { title: 'Dostęp laparoskopowy', short: '4 trokary, bez wydobywania preparatu', side: 0,
-      text: 'Optyka 12 mm w pępku (technika otwarta, potem odma otrzewnowa); po lewej stronie chorego 12 mm (stapler) przy bocznym brzegu mięśnia prostego i 5 mm pod łukiem żebrowym, po prawej 5 mm. Pętla jelita czczego za więzadłem Treitza podciągnięta przedokrężniczo i zespolona z żołądkiem staplerem liniowym; otwór po staplerze zamknięty szwem. Bez wydobywania preparatu.',
+    lap: { title: 'Dostęp laparoskopowy', short: '3 trokary, bez wydobywania preparatu', side: 0,
+      text: 'Optyka 12 mm w pępku (technika otwarta, potem odma otrzewnowa); po lewej stronie chorego 12 mm (stapler) przy bocznym brzegu mięśnia prostego, po prawej 5 mm. Pętla jelita czczego za więzadłem Treitza podciągnięta przedokrężniczo i zespolona z żołądkiem staplerem liniowym; otwór po staplerze zamknięty szwem. Bez wydobywania preparatu.',
       first: 0, insuf: [-0.76, -0.62],
       ports: [UP_CAMERA,
         { at: [5.6, -3.0], mm: 12, name: '12 mm — narzędzie, stapler', sub: 'lewa strona, przy bocznym brzegu mięśnia prostego' },
-        { at: [7.0, 1.4], mm: 5, name: '5 mm — narzędzie', sub: 'pod lewym łukiem żebrowym' },
         { at: [-5.6, -3.0], mm: 5, name: '5 mm — narzędzie', sub: 'prawa strona' }] } };
   // gastrostomia Stamma: zgłębnik przez osobne nacięcie w lewym nadbrzuszu (GS w 07g-gastrostomia.js); PEG — bez slajdu „Dostęp”
   var GSTOM_SITE = { at: [3.4, 2.2], r: 0.6, name: 'Wyprowadzenie zgłębnika', sub: 'lewe nadbrzusze, przez lewy mięsień prosty' };

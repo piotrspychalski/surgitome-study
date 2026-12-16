@@ -1,7 +1,8 @@
   /* ---------- kamera ---------- */
   var tw = null, driftT = 0;
-  function fitDist(aspect) {
-    var size = M.box.getSize(new V3()), vfov = orbitCam.fov * Math.PI / 180, a = Math.max(0.45, aspect);
+  // bx — opcjonalna bryła odniesienia [[x0, y0, z0], [x1, y1, z1]] zamiast M.box (kadr z camP.box: slajd „Dostęp” modeli o małej bryle — herniologia)
+  function fitDist(aspect, bx) {
+    var size = bx ? new V3().fromArray(bx[1]).sub(new V3().fromArray(bx[0])) : M.box.getSize(new V3()), vfov = orbitCam.fov * Math.PI / 180, a = Math.max(0.45, aspect);
     var hfov = 2 * Math.atan(Math.tan(vfov / 2) * a);
     return Math.max(size.y / 2 / Math.tan(vfov / 2), size.x / 2 / Math.tan(hfov / 2)) * 1.1 + size.z / 2;
   }
@@ -11,9 +12,9 @@
       case 'upper': return { t: c.clone().add(new V3(0.8, 2.2, 0)), az: 16, el: 8, d: D * 0.85 };
       case 'focus': return { t: new V3().fromArray(M.an.focus.t), az: M.an.focus.az != null ? M.an.focus.az : 16, el: M.an.focus.el != null ? M.an.focus.el : 8, d: D * M.an.focus.k };
       case 'focusVar': return { t: new V3().fromArray(M.an.focusVar.t), az: 16, el: 8, d: D * M.an.focusVar.k };
-      case 'stomach': return { t: new V3(1.8, 3.0, 0.5), az: 18, el: 8, d: D * 0.55 };
+      case 'stomach': return { t: new V3().fromArray(A.UPPER ? A.UPPER.stomachT : [1.8, 3.0, 0.5]), az: 18, el: 8, d: D * 0.55 };   // rękaw; ANAT.UPPER — poprawki globalne (08p)
       case 'full': return { t: c, az: 18, el: 8, d: D };
-      case 'custom': var q = FR[S.frame] && FR[S.frame].camP, pv = (aspect || orbitCam.aspect) < 1; if (q) return { t: new V3().fromArray(pv && q.tp ? q.tp : q.t), az: q.az, el: q.el, d: D * (pv && q.kp ? q.kp : q.k) }; // tp, kp — cel i odległość na ekranie pionowym return { t: c, az: 10, el: 5, d: D }; // kadr z własnym ujęciem (wątroba)
+      case 'custom': var q = FR[S.frame] && FR[S.frame].camP, pv = (aspect || orbitCam.aspect) < 1; if (q) return { t: new V3().fromArray(pv && q.tp ? q.tp : q.t), az: q.az, el: q.el, d: (q.box ? fitDist(aspect || orbitCam.aspect, q.box) : D) * (pv && q.kp ? q.kp : q.k) }; // tp, kp — cel i odległość na ekranie pionowym return { t: c, az: 10, el: 5, d: D }; // kadr z własnym ujęciem (wątroba)
       case 'lao': return { t: c, az: 58, el: 12, d: D * 1.02 };
       case 'top': return { t: c, az: -35, el: 40, d: D * 1.02 };
       default: return { t: c, az: 10, el: 5, d: D };
@@ -91,7 +92,7 @@
   controls.addEventListener('start', function () { controls.autoRotate = false; viewport.classList.add('dragging'); });
   controls.addEventListener('end', function () { viewport.classList.remove('dragging'); });
 
-  /* ---------- endoskop ---------- */
+  /* ---------- endoskop — GEM (General Endoscopy Model; opis: docs/TECHNICAL.md, rozdział „GEM”) ---------- */
   var tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), hudKey = null, scrubbing = false;
   function updateEndoCam(dt, snap) {
     var R = endo.route, u = clamp01(endo.s / R.total);
@@ -123,17 +124,86 @@
   }
   function buildEndoGroup(which) {
     if (M.endoG[which]) return M.endoG[which];
-    var f = which === 'pre' ? 0 : 1, m = which === 'pre' ? 0 : M.an.mEnd, list = [], objs = [];
+    var f = which === 'pre' ? 0 : 1, m = which === 'pre' ? 0 : M.an.mEnd, list = [], objs = [], cont = {};
+    ((M.routes[which] || {}).list || []).forEach(function (R) { if (R.cont) cont[R.cont] = true; });
     M.objs.forEach(function (o) { if (o.def.solid || o.def.organ || o.def.noEndo || kfNum(o.def.opacity, m, 1) < 0.5) return; objs.push(o); var st0 = stateAt(o, o.def.morph ? f : 0), op0 = o.def.open || [false, false];
-      list.push({ curve: st0.curve, r: st0.r, len: st0.len, caps: [!op0[0], !op0[1]] }); });
+      list.push({ curve: st0.curve, r: st0.r, len: st0.len, caps: [!op0[0], !op0[1]], cont: !!cont[o.def.id] }); });
+    list.forEach(function (it, i) { if (it.cont) extendTail(it, list, i); });
     var geos = A.endoGeometries(list), g = new THREE.Group();
     geos.forEach(function (geo, i) {
-      var o = objs[i], im = o.inner.material;
-      var mat = new THREE.MeshStandardMaterial({ color: im.color, map: im.map, bumpMap: im.map, bumpScale: 0.05, roughness: 0.3, metalness: 0, side: THREE.DoubleSide });
+      var o = objs[i], im = o.inner.material, it = list[i];
+      domeDetail(geo, it);
+      if (it.ext) fadeTail(geo, it);
+      var mat = new THREE.MeshStandardMaterial({ color: im.color, map: im.map, bumpMap: im.map, bumpScale: 0.05, roughness: 0.3, metalness: 0, side: THREE.DoubleSide, vertexColors: !!it.ext });
+      mat.userData.mean = texMean(im.map); mat.onBeforeCompile = endoShader;
       g.add(new THREE.Mesh(geo, mat)); M.endoTrash.push(geo, mat);
     });
     g.visible = false; M.group.add(g);
     return (M.endoG[which] = g);
+  }
+  // koniec rury, za którym jelito biegnie dalej poza model (trasa z R.cont): światło przedłużone wzdłuż stycznej o EXT
+  // (krócej, gdy po drodze jest inna rura), ściany przyciemniają się do czerni — zamiast białej kopuły tuż przed kamerą
+  var EXT = 9;
+  function extendTail(it, list, self) {
+    var C = it.curve, L = it.len, P1 = C.getPointAt(1), T1 = C.getTangentAt(1), r1 = it.r(1), q = new V3(), ext = EXT;
+    var others = list.map(function (o2, k) { if (k === self) return null; var n = Math.max(12, Math.round(o2.len / 0.25)), P = [], R = []; for (var i = 0; i <= n; i++) { P.push(o2.curve.getPointAt(i / n)); R.push(o2.r(i / n)); } return { P: P, R: R }; });
+    for (var d = 0.4; d <= EXT; d += 0.2) {
+      q.copy(P1).addScaledVector(T1, d);
+      var hit = others.some(function (s2) { if (!s2) return false; for (var j = 0; j < s2.P.length; j++) if (q.distanceTo(s2.P[j]) < s2.R[j] + r1 + 0.15) return true; return false; });
+      if (hit) { ext = Math.max(1.2, d - 0.6); break; }
+    }
+    var n0 = Math.max(8, Math.ceil(L / 0.25)), pts = [];
+    for (var i = 0; i <= n0; i++) pts.push(C.getPointAt(i / n0));
+    for (var k = 1, ne = Math.ceil(ext / 0.4); k <= ne; k++) pts.push(P1.clone().addScaledVector(T1, ext * k / ne));
+    var C2 = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), L2 = C2.getLength(), r0 = it.r;
+    it.curve = C2; it.len = L2; it.r = function (t) { var sx = t * L2; return sx <= L ? r0(sx / L) : r1; };
+    it.ext = { L: L, L2: L2, len: ext };
+  }
+  // kopuły (ślepe końce): u wychodzi poza 0–1 wzdłuż łuku kopuły (buildTube); przy biegunie wzór i wypukłości śluzówki gasną
+  // do średniego koloru tekstury — gładki szczyt zamiast promienistej „gwiazdy” ze ściśniętej tekstury
+  // to samo w stożku ślepego końca (promień na końcu < 30% zwykłego: kikut, szczyt J, koniec pętli): na całej długości stożka
+  // wzór gaśnie wraz z promieniem; zwężenia w środku rury (np. węższa poprzecznica) bez zmian
+  function domeDetail(geo, it) {
+    var uv = geo.attributes.uv, n = uv.count, d = new Float32Array(n), r0 = it.r(0), r1 = it.r(1), L = it.len, rs = [], k;
+    for (k = 0; k <= 40; k++) rs.push(it.r(k / 40)); rs.sort(function (a, b) { return a - b; }); var med = rs[20] || 1;
+    var zone = [0, 1].map(function (e) {   // długość stożka (w parametrze u) od końca e
+      if (it.r(e) >= 0.3 * med) return 0;
+      var dt = 0.05 / L, t = 0; while (t < 4 / L && it.r(e ? 1 - t : t) < 0.75 * med) t += dt; return t;
+    });
+    for (var i = 0; i < n; i++) {
+      var u = uv.getX(i), a = u < 0 ? -u * L / r0 : u > 1 ? (u - 1) * L / r1 : 0, v = sm((Math.cos(Math.min(a, Math.PI / 2)) - 0.1) / 0.9);
+      if ((zone[0] && u < zone[0]) || (zone[1] && u > 1 - zone[1])) v = Math.min(v, sm((it.r(clamp01(u)) / med - 0.1) / 0.65));
+      d[i] = v;
+    }
+    geo.setAttribute('detail', new THREE.Float32BufferAttribute(d, 1));
+  }
+  function texMean(t) {
+    var c = new THREE.Color(1, 1, 1); if (!t || !t.image) return c;
+    if (t.userData.mean) return t.userData.mean;
+    try {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64; var cx = cv.getContext('2d'); cx.drawImage(t.image, 0, 0, 64, 64);
+      var px = cx.getImageData(0, 0, 64, 64).data, sr = 0, sg = 0, sb = 0, k = px.length / 4;
+      for (var i = 0; i < px.length; i += 4) { sr += Math.pow(px[i] / 255, 2.2); sg += Math.pow(px[i + 1] / 255, 2.2); sb += Math.pow(px[i + 2] / 255, 2.2); }
+      c.setRGB(sr / k, sg / k, sb / k);
+    } catch (e) {}
+    return (t.userData.mean = c);
+  }
+  function endoShader(sh) {
+    sh.uniforms.uMean = { value: this.userData.mean || new THREE.Color(1, 1, 1) };
+    sh.vertexShader = 'attribute float detail;\nvarying float vDetail;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvDetail = detail;');
+    sh.fragmentShader = 'uniform vec3 uMean;\nvarying float vDetail;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix(diffuse * uMean, diffuseColor.rgb, vDetail);')
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('dHdxy_fwd()', '(dHdxy_fwd() * vDetail)'));
+  }
+  // przedłużenie: współrzędne tekstury jak w rurze pierwotnej (bez rozciągnięcia wzoru śluzówki), kolor wierzchołków gaśnie do czerni
+  function fadeTail(geo, it) {
+    var uv = geo.attributes.uv, n = uv.count, col = new Float32Array(n * 3), E = it.ext;
+    for (var i = 0; i < n; i++) {
+      var sx = uv.getX(i) * E.L2; uv.setX(i, sx / E.L);
+      var c = 1 - sm(clamp01((sx - E.L + 0.3) / (E.len * 0.85)));
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c;
+    }
+    uv.needsUpdate = true; geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   }
   function applyBranchMeta() {
     var an = M.an, which = endo.which, RS = endo.set, et;
@@ -150,8 +220,16 @@
     M.routeG.clear();
     RS.list.forEach(function (R, i) { if (!RS.branched || endo.choice === null || endo.choice === i) M.routeG.add(R.all); });
     M.routeG.add(endo.route.done);
-    var ob = $('btnOther');
-    if (RS.branched && endo.choice !== null) { ob.hidden = false; ob.textContent = tr('Druga droga: ') + tr(RS.meta[1 - endo.choice].label); } else ob.hidden = true;
+    otherBtn();
+  }
+  // przycisk „Druga droga”: na trasie z rozwidleniem zajmuje miejsce od początku (przed wyborem niewidoczny, klasa wait),
+  // żeby pasek nie zmieniał układu w chwili wyboru drogi; przed wyborem rezerwuje miejsce na dłuższą z nazw
+  function otherBtn() {
+    var ob = $('btnOther'), RS = endo.set;
+    if (!endo.active || !RS || !RS.branched) { ob.hidden = true; ob.classList.remove('wait'); return; }
+    var k = endo.choice !== null ? 1 - endo.choice : (tr(RS.meta[0].label).length >= tr(RS.meta[1].label).length ? 0 : 1);
+    ob.hidden = false; ob.classList.toggle('wait', endo.choice === null); ob.disabled = endo.choice === null;
+    ob.textContent = tr('Druga droga: ') + tr(RS.meta[k].label);
   }
   function showChoice(on) {
     var box = $('choice'); box.hidden = !on; if (!on) return;

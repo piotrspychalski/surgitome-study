@@ -1,6 +1,6 @@
 /* =====================================================================
-   TK — WSPÓLNE NARZĘDZIE PRZEKROJÓW POPRZECZNYCH (schemat) dla wszystkich zabiegów z kadrem „TK” (ANAT.CT; rysowanie i obsługa: src/app/03-tk.js,
-   opis: docs/TECHNICAL.md „TK — wspólne narzędzie przekrojów”).
+   GCM (General CT Model) — OGÓLNY MODEL TK: WSPÓLNE NARZĘDZIE PRZEKROJÓW POPRZECZNYCH (schemat) dla wszystkich zabiegów z kadrem „TK” (ANAT.CT; rysowanie i obsługa: src/app/03-tk.js,
+   opis: docs/TECHNICAL.md „GCM — ogólny model TK”).
    Jeden układ — układ powłok ANAT.BODY: x+ lewa strona chorego, y+ dogłowowo, z+ do przodu, 1 j. ≈ 1,45 cm. Modele w innym układzie są przenoszone
    (jelito cienkie: ACCESS.sb.xf; wątroba i przestrzeń zaotrzewnowa: skala 1,45 jak na slajdzie „Dostęp” wątroby i nadnerczy).
    Przekrój na poziomie y to siatka etykiet (komórka CELL j.): każda komórka należy do jednej struktury, więc nic nie wychodzi poza powłoki i nic na siebie
@@ -45,11 +45,11 @@
   var MODEL0 = 64;
   function isFree(c) { return c === K.fat; }
 
-  /* ---------- poziomy kręgów (dla podpisu przekroju): głowy żeber modelu tułowia (Th1–Th12), niżej co 2,8 j.; w układzie powłok ---------- */
+  /* ---------- poziomy kręgów (dla podpisu przekroju): głowy żeber tułowia GAM (ANAT.GAM.trunk.ribHeadY — Th1–Th12), niżej co 2,8 j.; w układzie powłok ---------- */
   var VERT = (function () {
-    var H = [0, 22.6, 21.2, 19.8, 18.4, 17.1, 15.8, 14.4, 12.9, 11.4, 9.9, 8.0, 6.2], V = [];   // jak TORSO (06b): głowy żeber przy kręgosłupie
+    var TR = A.GAM.trunk, V = [];
     [[29.3, 'C3'], [28, 'C4'], [26.7, 'C5'], [25.4, 'C6'], [24.0, 'C7']].forEach(function (q) { V.push(q); });
-    for (var k = 1; k <= 12; k++) V.push([H[k], 'Th' + k]);
+    for (var k = 1; k <= 12; k++) V.push([TR.ribHeadY(k), 'Th' + k]);
     [[3.4, 'L1'], [0.6, 'L2'], [-2.2, 'L3'], [-5.0, 'L4'], [-7.8, 'L5'], [-10.4, 'S1'], [-12.0, 'S2'], [-13.6, 'S3'], [-15.0, 'S4'], [-16.2, 'S5'], [-17.4, 'kość guziczna'], [-19.0, 'krocze']].forEach(function (q) { V.push(q); });
     return V;
   })();
@@ -77,18 +77,9 @@
   }
   // odległość ze znakiem od wnętrza klatki (ujemna = wewnątrz), margines m od wewnętrznego brzegu mięśni
   function cageIn(Tr, k, x, z, m) { var xx = x / k, dz = z - Tr.zc, a = M_.atan2(dz, xx); return (M_.sqrt(xx * xx + dz * dz) - (rAt(Tr.r1, a) - m)) * k; }
-  /* ---------- obrys tułowia: model tułowia z esofagektomii (06b, ACCESS[…].torso) — szyja, klatka piersiowa, w jamie brzusznej przód ANAT.BODY ---------- */
-  var TORSO = null;
-  function torso() {
-    if (TORSO) return TORSO;
-    var AC = A.ACCESS || {}; for (var k in AC) if (AC[k] && AC[k].torso) { TORSO = AC[k].torso; break; }
-    if (!TORSO) {   // zapas: sama ANAT.BODY (przód) i półelipsa z tyłu
-      var B = A.BODY;
-      TORSO = { a: B.W, f: B.D, c: function () { return B.ZC; }, b: function () { return 6.0; }, Y0: -18, Y1: 13,
-        at: function (th, y) { var t = th * M_.PI / 180, s = M_.sin(t), c = M_.cos(t), x = B.W(y) * s; return new THREE.Vector3(x, y, c >= 0 ? B.z(x, y) : B.ZC + 6.0 * c); } };
-    }
-    return TORSO;
-  }
+  /* ---------- obrys tułowia: tułów GAM (ANAT.GAM.trunk, 03zt-tulow.js) — szyja, klatka piersiowa, w jamie brzusznej przód ANAT.GAM ---------- */
+  // jedno źródło obrysu i poziomów Th (VERT): tułów GAM jest w core przed 17-tk, więc zawsze jest (zapas z samej ANAT.GAM usunięty świadomie — przegląd GCM 13.12.2026)
+  function torso() { return A.GAM.trunk; }
   // grubości warstw ściany: kąt al od przodu (0 — linia pośrodkowa przednia, π — tył), poziom y
   function layers(al, y) {
     var fr = 1 - sm((al - 0.7) / 0.9), bk = sm((al - 1.9) / 0.8);
@@ -103,6 +94,49 @@
   /* ---------- przygotowanie zabiegu: próbki modelu (w układzie powłok), dopasowanie narządów tła, kolumna, kadr ---------- */
   // o: { objs: [{ id, name, organ, hu, content ('air' | 'contrast' | 'fluid' | 'organ'), col, arr: [[x, y, z, r], …] }], holes: [{ x, y, rx, ry }],
   //      has: { spleen, panc, heart, aorta, gb, … } (obiekty modelu zastępujące narządy tła), y0, y1 (zakres poziomów w układzie powłok), bowel, cat }
+  /* ---------- przepona: dwie kopuły (prawa wyżej — nad wątrobą), pod sercem obniżona do jego dolnego brzegu (na lewo od serca — koniuszek —
+     nie wyżej niż ten brzeg). Nad dnem żołądka (obiekty żołądka modelu, DOME_IDS) kopuła przechodzi z marginesem DOME_M (przepona + cienka
+     warstwa tłuszczu) — żołądek zostaje w jamie brzusznej, płuco nad przeponą (decyzja autora 13.12.2026). Przewód żołądkowy w klatce
+     (esofagektomia: sięga > 2 j. ponad kopułę) przechodzi przez rozwór — bez uniesienia. Uniesiona kopuła jest szeroka (jak naturalna, spadek
+     DOME_K na j.²), więc płuco nie owija dna żołądka, tylko schodzi po bokach kopuły. Uniesienie dotyczy tylko płuc: wątroba i pęcherzyk
+     zostają pod kopułą bez niego (base), więc nad dnem żołądka nie pojawia się wątroba.
+     dome(P) → { lT, base(x, z), at(y) → dia(x, z), caps, objs }: wysokość kopuły nad punktem (x, z); at(y) wybiera kule, które sięgają poziomu y ---------- */
+  var DOME_IDS = /^(stom|rem|sleeve|pouch|gspec)$/, DOME_M = 0.35, DOME_K = 0.08;
+  function dome(P) {
+    var lT = (P.fit.liver ? 11.55 + P.fit.liver[1] : 11.55), hb = P.heart, dep = 0;
+    function dia0(x, z) { var kz = (z > -0.5 ? 0.06 : 0.12) * (z + 0.5) * (z + 0.5); return M_.max(lT + 0.1 - 0.045 * (x + 4.5) * (x + 4.5) - kz, lT - 1.5 - 0.045 * (x - 4.5) * (x - 4.5) - kz); }
+    if (hb) dep = M_.max(0, dia0(hb.x, hb.z) - hb.y + 0.2);
+    function dia1(x, z) {
+      var h = dia0(x, z); if (dep <= 0) return h;
+      return h - dep * M_.exp(-((x > hb.x ? 0 : (x - hb.x) * (x - hb.x) / 14) + (z - hb.z) * (z - hb.z) / 12));
+    }
+    var caps = [], inc = [];   // inc: obiekty pod kopułą i ich najwyższy punkt (test ui_71)
+    P.objs.forEach(function (ob) {
+      if (!DOME_IDS.test(ob.id)) return;
+      var hi = -1e9, S = [], top = null;
+      for (var j = 0; j < ob.n; j++) {
+        var x = ob.F[j * 4], y = ob.F[j * 4 + 1], z = ob.F[j * 4 + 2], r = ob.F[j * 4 + 3];
+        hi = M_.max(hi, y + r - dia0(x, z)); if (!top || y + r > top[1]) top = [x, y + r, z];
+        if (y + r + DOME_M > dia1(x, z)) S.push([x, y, z, r + DOME_M, M_.min(DOME_K, 0.5 / (r + DOME_M))]);
+      }
+      if (hi <= 2) { caps = caps.concat(S); inc.push({ id: ob.id, top: top }); }
+    });
+    return { lT: lT, base: dia1, caps: caps, objs: inc, at: function (y) {
+      var C = caps.filter(function (q) { return q[1] + q[3] > y; });
+      if (!C.length) return dia1;
+      return function (x, z) {
+        var h = dia1(x, z);
+        // nad każdą kulą żołądka szeroka kopuła (spadek DOME_K·d², łagodniejszy niż 1/(2R) — zawsze nad kulą), nie wyżej niż naturalna kopuła
+        // bez obniżenia pod sercem (dia0); sama kula zawsze przykryta
+        for (var i = 0; i < C.length; i++) {
+          var q = C[i], dx = x - q[0], dz = z - q[2], d2 = dx * dx + dz * dz, hc = M_.min(q[1] + q[3] - q[4] * d2, dia0(x, z));
+          if (d2 < q[3] * q[3]) hc = M_.max(hc, q[1] + M_.sqrt(q[3] * q[3] - d2));
+          if (hc > h) h = hc;
+        }
+        return h;
+      };
+    } };
+  }
   function prepare(o) {
     var P = { o: o, objs: [], codes: LEG.slice(), y0: o.y0, y1: o.y1, cache: {}, has: o.has || {}, wall: o.wall || null };
     o.objs.forEach(function (ob, i) {
@@ -122,11 +156,13 @@
     });
     P.col = column(P);
     // dolny brzeg serca (model zabiegu albo serce tła z modelu esofagektomii): przepona pod sercem
-    var hs = null;
-    P.objs.forEach(function (ob) { if (ob.id !== 'heart') return; for (var j = 0; j < ob.n; j++) { var yb = ob.F[j * 4 + 1] - ob.F[j * 4 + 3]; if (!hs || yb < hs.y) hs = { y: yb, x: ob.F[j * 4], z: ob.F[j * 4 + 2] }; } });
-    var BH = bgBase().heart; if (!hs && BH) BH.S.forEach(function (q) { if (!hs || q[1] - q[3] < hs.y) hs = { y: q[1] - q[3], x: q[0], z: q[2] }; });
+    var hs = null, HS = [];
+    P.objs.forEach(function (ob) { if (ob.id !== 'heart') return; for (var j = 0; j < ob.n; j++) HS.push([ob.F[j * 4], ob.F[j * 4 + 1], ob.F[j * 4 + 2], ob.F[j * 4 + 3]]); });
+    var BH = bgBase().heart; if (!HS.length && BH) HS = BH.S;
+    HS.forEach(function (q) { if (!hs || q[1] - q[3] < hs.y) hs = { y: q[1] - q[3], x: q[0], z: q[2] }; });
     P.heart = hs;
     P.fit = fitAll(P);
+    P.dome = dome(P);
     P.box = frameBox(P);
     return P;
   }
@@ -545,11 +581,8 @@
     if (iv) { paint(K.ivc, bbE(iv[0], iv[1], iv[2], iv[3]), E(iv[0], iv[1], iv[2], iv[3]), 0.08, anyCav, lv); }
     if (B.azy && !P.has.azy && y > B.azy.y0 && y < B.azy.y1) { var La = tubeDiscs(B.azy, y); if (La.length) paintL(K.azy, La, 0.06, anyCav, lv); }
     if (B.iliac && y < -4.8) B.iliac.forEach(function (v) { var Lv = tubeDiscs(v.f, y, 0, zs - zsRef(y)); if (Lv.length) paintL(K[v.code], Lv, 0.06, anyCav, lv); });
-    // przepona: dwie kopuły (prawa wyżej — nad wątrobą), pod sercem obniżona do jego dolnego brzegu; wątroba pod nią, płuca nad nią
-    var lT = (P.fit.liver ? 11.55 + P.fit.liver[1] : 11.55), hb = P.heart, dep = 0;
-    function dia0(x, z) { var kz = (z > -0.5 ? 0.06 : 0.12) * (z + 0.5) * (z + 0.5); return M_.max(lT + 0.1 - 0.045 * (x + 4.5) * (x + 4.5) - kz, lT - 1.5 - 0.045 * (x - 4.5) * (x - 4.5) - kz); }
-    if (hb) dep = M_.max(0, dia0(hb.x, hb.z) - hb.y + 0.2);
-    function dia(x, z) { var h = dia0(x, z); if (dep > 0) h -= dep * M_.exp(-((x > hb.x ? 0 : (x - hb.x) * (x - hb.x) / 14) + (z - hb.z) * (z - hb.z) / 12)); return h; }   // na lewo od serca (koniuszek) kopuła nie wyżej niż jego dolny brzeg
+    // przepona (dome, liczona raz dla zabiegu): wątroba pod nią, płuca nad nią
+    var lT = P.dome.lT, dia = P.dome.at(y), diaB = P.dome.base;
     // szyja: tętnice szyjne wspólne, żyły szyjne wewnętrzne, płaty tarczycy (obok tchawicy z modelu, jeśli jest), mięśnie mostkowo-obojczykowo-sutkowe
     if (y > 22.8 && y < 30) {
       var tq = null; Tr.D.forEach(function (d) { if (d.ob.id === 'trach' && (!tq || d.ro > tq.ro)) tq = d; });
@@ -584,8 +617,8 @@
     if (B.spleen && !P.has.spleen && F.spleen) organ3(K.spleen, adrF(B.spleen, F.spleen[0], F.spleen[1], F.spleen[2]), [2, 12, -8, 3], 0.1, 'spleen');
     if (F.liver) {
       var lf = liverF(F.liver[1], F.liver[2]);
-      if (B.gbPts && !P.has.gb) { var gbf = tubeSDF(B.gbPts.map(function (p) { return [p[0], p[1] + F.liver[1], p[2] + F.liver[2]]; }), function (t) { return A.LIVER.gbR(t) / LXF.s; }, 24), Lg = tubeDiscs(gbf, y).filter(function (q) { return y < dia(q[0], q[1]) - 0.5; }); if (Lg.length) paintL(K.gb, Lg, 0.06, anyCav, lv); }
-      organ3(K.liver, function (x, yy, z) { return M_.max(lf(x, yy, z), (yy - dia(x, z) + 0.12) * 0.5); }, [-12, 8, -7, 7], 0.1, 'liver');
+      if (B.gbPts && !P.has.gb) { var gbf = tubeSDF(B.gbPts.map(function (p) { return [p[0], p[1] + F.liver[1], p[2] + F.liver[2]]; }), function (t) { return A.LIVER.gbR(t) / LXF.s; }, 24), Lg = tubeDiscs(gbf, y).filter(function (q) { return y < diaB(q[0], q[1]) - 0.5; }); if (Lg.length) paintL(K.gb, Lg, 0.06, anyCav, lv); }
+      organ3(K.liver, function (x, yy, z) { return M_.max(lf(x, yy, z), (yy - diaB(x, z) + 0.12) * 0.5); }, [-12, 8, -7, 7], 0.1, 'liver');
     }
     if (B.panc && !P.has.panc) { var Lp = tubeDiscs(B.panc, y); if (Lp.length) { var bp = bbOf(Lp); if (paintL(K.panc, Lp, 0.08, anyCav, lv)) tag('panc', (bp[0] + bp[1]) / 2, (bp[2] + bp[3]) / 2); } }
     if (B.blad && F.blad) organ3(K.bladder, function (x, yy, z) { return B.blad(x, yy - F.blad[1], z - F.blad[2]); }, [-4, 4, -3, 5], 0.1, 'bladder');
@@ -722,5 +755,5 @@
     if (y < -15.6 && y > -19.5) [-1, 1].forEach(function (s) { var ix = s * 3.4, iz = zs + 1.0; paint(K.bone, [ix - 1, ix + 1, iz - 1, iz + 1], E(ix, iz, 0.75, 0.95), 0, allow, 2); });
   }
 
-  A.CT = { CELL: CELL, NA: NA, LEG: LEG, K: K, MODEL0: MODEL0, vert: vert, VERT: VERT, zsRef: zsRef, prepare: prepare, trunk: trunk, slice: slice, discs: discs, rAt: rAt, LXF: LXF };
+  A.CT = { DOME_IDS: DOME_IDS, DOME_M: DOME_M, CELL: CELL, NA: NA, LEG: LEG, K: K, MODEL0: MODEL0, vert: vert, VERT: VERT, zsRef: zsRef, prepare: prepare, trunk: trunk, slice: slice, discs: discs, rAt: rAt, LXF: LXF };
 })(typeof window !== 'undefined' ? window : globalThis);

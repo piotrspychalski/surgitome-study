@@ -1,7 +1,7 @@
   /* ---------- PRZESZCZEPIENIE NERKI (TOOL_EXT.ktx): prawy dół biodrowy (ANAT.KTX) w układzie ANAT.BODY.
      Powłoki: pas wokół cięcia Gibsona (współrzędne a — wzdłuż cięcia, b — odległość od linii cięcia, osobno dla obu brzegów) w warstwach ANAT.WALL.T:
-     skóra z tkanką podskórną, mięsień skośny zewnętrzny, skośny wewnętrzny, poprzeczny, powięź poprzeczna — kolejno rozchylane; poza pasem skóra
-     podbrzusza (przesunięta w głąb bufora głębi — w miejscu styku wygrywa pas). Otrzewna odsuwana przyśrodkowo. Głębiej: aorta, IVC, naczynia biodrowe,
+     skóra z tkanką podskórną, mięsień skośny zewnętrzny, skośny wewnętrzny, poprzeczny, powięź poprzeczna — kolejno rozchylane; poza pasem
+     tułów ze slajdu „Dostęp” (wallTorso, 12-powloki) z oknem w miejscu pasa (skóra cofnięta w buforze głębi — na styku wygrywa pas); kolory warstw z ANAT.BODY.COL. Otrzewna odsuwana przyśrodkowo. Głębiej: aorta, IVC, naczynia biodrowe,
      mięśnie lędźwiowy i biodrowy, kości (grzebień biodrowy, gałąź łonowa), pęcherz, moczowód własny, naczynia nabrzuszne dolne (podwiązane i przecięte).
      Nerka dawcy (grupa kid, układ u, v, w z ANAT.KTX.KID) z miedniczką; tętnica, żyła i moczowód przeszczepu — rury przebudowywane między położeniem
      „wolnym” (z nerką na stole) a zespoleniem (koniec na ścianie naczynia biorcy / pęcherza). Warianty: d.art (carrel / nopatch / iia), d.vein (std / ext),
@@ -54,22 +54,30 @@
     var NA = MOBILE ? 46 : 64, NB = 14, wall = [];
     function nb(j) { return BW * Math.pow(j / NB, 1.7); }
     function pt2(a, b, s, o, wl) { var q = inc2(a), bb = b + o * wl * 1.7 * prof(a) * Math.exp(-b / 1.9), y = q.P.y + s * q.N.y * bb, w = B.W(y) * 0.985; return [Math.max(-w, Math.min(w, q.P.x + s * q.N.x * bb)), y]; }   // w obrębie sylwetki (jak skóra podbrzusza)
-    var mSkin = mat('#e2b59c', { rough: 0.82 }), mFat = mat('#f0d384', { rough: 0.85 });
+    var WC = B.COL, mSkin = mat('#ffffff', { vc: true, rough: 0.82, tr: true, dw: false }), mFat = mat(WC.fat, { rough: 0.85 });   // kolory warstw — wspólny model ściany (ANAT.BODY.COL)
+    // skóra pasa: kolor skóry z przezroczystością przy zewnętrznym brzegu i na końcach — przechodzi w skórę tułowia (wallTorso), bez ostrej krawędzi
+    // oraz jak skóra tułowia przy dolnym brzegu modelu (poniżej spojenia pas zaginałby się sam na siebie) i przy obrysie ciała
+    function skinAlpha(a, b, s) { var q = pt2(a, b, s, 0, 1), w = B.W(q[1]) * 0.985;
+      return sm((BW - b) / 1.8) * sm((a + AE) / 0.16) * sm((1 + AE - a) / 0.16) * sm((q[1] - B.Y0 - 0.6) / 2.2) * sm((w - Math.abs(q[0])) / 0.9); }
     // kolor warstwy mięśniowej: przyśrodkowo rozcięgno (pochewka mięśnia prostego), bocznie brzusiec
-    var APO = new THREE.Color('#ece3d1'), MUS = new THREE.Color('#b65046'), MUS2 = new THREE.Color('#a8443d'), TFC = new THREE.Color('#ddd0b4');
+    var APO = new THREE.Color(WC.apo), EOC = new THREE.Color(WC.eo), IOC = new THREE.Color(WC.io), TAC = new THREE.Color(WC.ta), TFC = new THREE.Color(WC.tf);
     function layerCol(id, x, y) {
       var rl = B.rectLat(y), ax = -x, c = new THREE.Color();
-      if (id === 'eo') return c.copy(APO).lerp(MUS, sm((ax - B.eoApo(y)) / 0.6));
-      if (id === 'io') return c.copy(APO).lerp(MUS, sm((ax - rl - 0.3) / 0.5));
-      if (id === 'ta') return c.copy(APO).lerp(MUS2, sm((ax - rl - 0.8) / 0.5));
+      if (id === 'eo') return c.copy(APO).lerp(EOC, sm((ax - B.eoApo(y)) / 0.6));
+      if (id === 'io') return c.copy(APO).lerp(IOC, sm((ax - rl - 0.3) / 0.5));
+      if (id === 'ta') return c.copy(APO).lerp(TAC, sm((ax - rl - 0.8) / 0.5));
       return c.copy(TFC);
     }
     function bandLayer(id, dTop, dBot, wl, topMat, faceMat) {
-      var L = { id: id, wl: wl, sides: [] };
+      // warstwy głębsze krótsze i węższe niż skóra pasa: ich brzegi kończą się pod pełną skórą (nie prześwitują przez zanikający brzeg skóry)
+      var L = { id: id, wl: wl, sides: [], a0: id === 'skin' ? -AE : -AE + 0.2, a1: id === 'skin' ? 1 + AE : 1 + AE - 0.2, bs: id === 'skin' ? 1 : (BW - 2.4) / BW };
       [1, -1].forEach(function (s) {
         var nv = (NA + 1) * (NB + 1), g = track(new THREE.BufferGeometry()), idx = [];
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
         if (!topMat) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+        if (id === 'skin') { var ca = new Float32Array(nv * 4), c0 = new THREE.Color(WC.skin), kc = 0;
+          for (var jc = 0; jc <= NB; jc++) for (var ic = 0; ic <= NA; ic++) ca.set([c0.r, c0.g, c0.b, skinAlpha(-AE + (1 + 2 * AE) * ic / NA, nb(jc), s)], 4 * kc++);
+          g.setAttribute('color', new THREE.BufferAttribute(ca, 4)); }
         for (var j = 0; j < NB; j++) for (var i = 0; i < NA; i++) { var p0 = j * (NA + 1) + i, p1 = p0 + NA + 1; if (s > 0) idx.push(p0, p0 + 1, p1, p1, p0 + 1, p1 + 1); else idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1); }   // ściany zwrócone na zewnątrz po obu stronach cięcia
         g.setIndex(idx);
         var top = new THREE.Mesh(g, topMat || mat('#ffffff', { vc: true, rough: 0.7 })); grp.add(top);
@@ -85,9 +93,9 @@
         L.sides.forEach(function (S2) {
           var P = S2.g.attributes.position.array, Cc = S2.g.attributes.color ? S2.g.attributes.color.array : null, k = 0;
           for (var j = 0; j <= NB; j++) for (var i = 0; i <= NA; i++) {
-            var a = -AE + (1 + 2 * AE) * i / NA, xy = pt2(a, nb(j), S2.s, o, L.wl), p = B.at(xy[0], xy[1], dTop, 0);
+            var a = L.a0 + (L.a1 - L.a0) * i / NA, xy = pt2(a, nb(j) * L.bs, S2.s, o, L.wl), p = B.at(xy[0], xy[1], dTop, 0);
             P[k * 3] = p.x; P[k * 3 + 1] = p.y; P[k * 3 + 2] = p.z;
-            if (Cc && L.colDone !== true) { var cc = layerCol(id, xy[0], xy[1]); Cc[k * 3] = cc.r; Cc[k * 3 + 1] = cc.g; Cc[k * 3 + 2] = cc.b; }
+            if (Cc && L.colDone !== true && id !== 'skin') { var cc = layerCol(id, xy[0], xy[1]); Cc[k * 3] = cc.r; Cc[k * 3 + 1] = cc.g; Cc[k * 3 + 2] = cc.b; }
             k++;
           }
           S2.g.attributes.position.needsUpdate = true; if (Cc) S2.g.attributes.color.needsUpdate = true; S2.g.computeVertexNormals(); S2.g.computeBoundingSphere();
@@ -104,23 +112,27 @@
       };
       wall.push(L); return L;
     }
-    var mEOf = mat('#b65046', { rough: 0.7 }), mIOf = mat('#a8443d', { rough: 0.7 }), mTAf = mat('#9c3f39', { rough: 0.7 }), mTFf = mat('#d8c9ad', { rough: 0.7 });
+    var mEOf = mat(WC.eo, { rough: 0.7 }), mIOf = mat(WC.io, { rough: 0.7 }), mTAf = mat(WC.ta, { rough: 0.7 }), mTFf = mat(WC.tf, { rough: 0.7 });
     var LSK = bandLayer('skin', 0, D0.eo - 0.02, 1.0, mSkin, mFat), LEO = bandLayer('eo', D0.eo, D0.io - 0.01, 0.9, null, mEOf), LIO = bandLayer('io', D0.io, D0.ta - 0.01, 0.82, null, mIOf),
       LTA = bandLayer('ta', D0.ta, D0.tf - 0.01, 0.76, null, mTAf), LTF = bandLayer('tf', D0.tf, D0.tf + WT.tf + 0.03, 0.7, null, mTFf);
-    // skóra podbrzusza poza pasem (orientacja), krawędzie zanikające
-    var mBody = mat('#ffffff', { vc: true, rough: 0.82 }); mBody.polygonOffset = true; mBody.polygonOffsetFactor = 2; mBody.polygonOffsetUnits = 4;
-    var bodyMesh = (function () {
-      var X0 = -11.8, X1 = 5.5, Y0 = -17.4, Y1 = -0.8, nx = MOBILE ? 70 : 96, ny = MOBILE ? 64 : 86, P = [], NRM = [], Cc = [], idx = [], g = track(new THREE.BufferGeometry()), base = new THREE.Color('#e2b59c'), inb = [];
-      for (var j = 0; j <= ny; j++) for (var i = 0; i <= nx; i++) {
-        var y = Y0 + (Y1 - Y0) * j / ny, x0 = X0 + (X1 - X0) * i / nx, w = B.W(y) * 0.99, x = Math.max(-w, Math.min(w, x0));
-        var p = B.at(x, y, 0, 0); P.push(p.x, p.y, p.z); var n0 = B.nrm(x, y, 0); NRM.push(n0.x, n0.y, n0.z);
-        var al = sm((x0 - X0) / 1.4) * sm((X1 - x0) / 2.5) * sm((y - Y0) / 1.2) * sm((Y1 - y) / 2.5) * sm((w - Math.abs(x0)) / 1.6);
-        Cc.push(base.r, base.g, base.b, al); var ab = abOf(x, y); inb.push(ab[0] > -AE + 0.03 && ab[0] < 1 + AE - 0.03 && Math.abs(ab[1]) < BW - 0.8);
-      }
-      for (var j2 = 0; j2 < ny; j2++) for (var i2 = 0; i2 < nx; i2++) { var a0 = j2 * (nx + 1) + i2, b0 = a0 + nx + 1; if (!(inb[a0] && inb[a0 + 1] && inb[b0] && inb[b0 + 1])) idx.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1); }
-      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NRM, 3)); g.setIndex(idx);
-      var mm = new THREE.Mesh(g, mBody); grp.add(mm); return mm;
-    })();
+    // tułów ze slajdu „Dostęp” (12-powloki: wallTorso) — ten sam model ściany co w herniologii: skóra z zanikającymi brzegami, mięśnie proste,
+    // naczynia nabrzuszne, łuki żebrowe, grzebienie biodrowe, więzadła pachwinowe, kolce, spojenie, pępek; w miejscu pasa cięcia okno,
+    // skóra cofnięta w buforze głębi (na styku wygrywa pas)
+    // skóra tułowia pominięta tam, gdzie skóra pasa jest pełna (skinAlpha = 1); mięśnie proste i naczynia nabrzuszne tylko w otworze rany —
+    // dalej biegną pod skórą pasa (rysowaną po tułowiu, renderOrder 5) i wychodzą spod niej bez urwanych kikutów
+    function inBand(x, y) { if (y < B.Y0 + 2.8 || Math.abs(x) > B.W(y) * 0.985 - 0.9) return false; var ab = abOf(x, y); return ab[0] > -AE + 0.16 && ab[0] < 1 + AE - 0.16 && Math.abs(ab[1]) < BW - 1.8; }
+    function inOpen(x, y) { var ab = abOf(x, y); return ab[0] > -0.06 && ab[0] < 1.06 && Math.abs(ab[1]) < 2.4; }
+    function wClip(x, y, part) { return part === 'rect' || part === 'ves' ? inOpen(x, y) : inBand(x, y); }   // okno osobno dla części ściany (12-powloki: clip(x, y, część))
+    var torso = wallTorso({ clip: wClip, behind: true, op: 1.2, res: MOBILE ? 1.6 : 2.4 }), bodyMesh = torso.grp; grp.add(bodyMesh);
+    // rzut więzadła pachwinowego (i kolce, spojenie) w oknie: w tułowiu pominięte, skóra pasa by je zasłoniła — ta sama linia co w tułowiu, na wierzchu (renderOrder 6)
+    var mLm = mat(wallCol('lm'), { rough: 0.6, tr: true }), lmTop = [];
+    // linie, które przechodzą przez okno, rysowane w całości na wierzchu (ta sama grubość i głębokość co w tułowiu) — bez przerw na granicy okna
+    ['costalL', 'costalR', 'crestL', 'crestR', 'ingL', 'ingR'].forEach(function (id) { var L = B.LM[id], P = [], hit = false;
+      for (var i = 0; i < L.length - 1; i++) for (var t = 0; t <= 8; t++) { if (t === 8 && i < L.length - 2) continue; var x = L[i][0] + (L[i + 1][0] - L[i][0]) * t / 8, y = L[i][1] + (L[i + 1][1] - L[i][1]) * t / 8;
+        if (inBand(x, y)) hit = true; P.push(B.at(x, y, -0.03, 0)); }
+      if (hit) lmTop.push(new THREE.Mesh(track(wallTubeGeo(P, 0.05)), mLm)); });
+    [B.LM.asisR, B.LM.pubis].forEach(function (p) { if (!inBand(p[0], p[1])) return; var d = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 12, 9)), mLm); d.position.copy(B.at(p[0], p[1], -0.04, 0)); lmTop.push(d); });
+    lmTop.forEach(function (x) { grp.add(x); });
     // linie: planowane cięcie (przerywana), cięcie skóry (rysowane), nacięcia warstw
     var mCut = mat(A.COL.cut, { em: A.COL.cut, rough: 0.5 }); mCut.emissiveIntensity = 0.3;
     function incPts(dep, n) { var o = []; for (var i = 0; i <= (n || 60); i++) { var q = inc2(i / (n || 60)); o.push(B.at(q.P.x, q.P.y, dep, 0)); } return o; }
@@ -129,13 +141,8 @@
     var incL = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(incPts(-0.05)), 80, 0.07, 8, false)), mCut); grp.add(incL);
     var eoL = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(incPts(D0.eo - 0.04)), 80, 0.06, 8, false)), mCut); grp.add(eoL);
     var muL = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(incPts(D0.io - 0.04)), 80, 0.06, 8, false)), mCut); grp.add(muL);
-    // punkty orientacyjne na skórze
-    var mLm = mat('#7d6152', { rough: 0.6 }), lmDots = [];
-    [B.LM.asisR, B.LM.pubis].forEach(function (p) { var s = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 12, 9)), mLm); s.position.copy(B.at(p[0], p[1], -0.04, 0)); grp.add(s); lmDots.push(s); });
-    var ingL = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(B.LM.ingR.concat([[-0.2, -15.5]]).map(function (p) { return B.at(p[0], p[1], -0.03, 0); })), 40, 0.045, 6, false)), mLm); grp.add(ingL);
-    var umb = new THREE.Mesh(track(new THREE.TorusGeometry(0.32, 0.07, 6, 20)), mLm); umb.position.copy(B.at(0, -5.5, -0.02, 0)); umb.quaternion.setFromUnitVectors(new V3(0, 0, 1), B.nrm(0, -5.5, 0)); grp.add(umb);
 
-    var nWall = grp.children.length; grp.children.forEach(function (c) { c.renderOrder = 4; });   // powłoki rysowane na końcu (przygaszone nie zasłaniają głębszych struktur)   // dalej struktury głębokie (grupa deepG — niewidoczne, dopóki rana jest zamknięta)
+    var nWall = grp.children.length; grp.children.forEach(function (c) { c.renderOrder = 4; }); bodyMesh.traverse(function (c) { c.renderOrder = 4; }); LSK.sides.forEach(function (S2) { S2.top.renderOrder = 5; }); lmTop.forEach(function (x) { x.renderOrder = 6; });   // powłoki rysowane na końcu (przygaszone nie zasłaniają głębszych struktur)   // dalej struktury głębokie (grupa deepG — niewidoczne, dopóki rana jest zamknięta)
     /* =================== otrzewna: odsuwana przyśrodkowo =================== */
     var PX = [-10.4, -0.6], PY = [-13.6, -4.4], PNX = 36, PNY = 30, mPer = mat(C.per, { op: 0.5, dw: false, rough: 0.5 });
     var perG = track(new THREE.BufferGeometry()); (function () {
@@ -472,14 +479,13 @@
         // powłoki
         LSK.update(st.oSk); LEO.update(st.oEO); LIO.update(st.oIO); LTA.update(st.oTA); LTF.update(st.oTF);
         var wv = st.wall, ghost = 0.1;
-        setOp(mSkin, Math.max(ghost, wv)); setOp(mBody, Math.max(ghost, wv)); setOp(mFat, wv);
+        mSkin.opacity = Math.max(ghost, wv); torso.fade(Math.max(ghost, wv)); mLm.opacity = Math.max(ghost, wv); setOp(mFat, wv);
         [LEO, LIO, LTA, LTF].forEach(function (L) { L.sides.forEach(function (S2) { S2.top.visible = wv > 0.02; setOp(S2.top.material, wv); }); });
         [mEOf, mIOf, mTAf, mTFf].forEach(function (mm) { setOp(mm, wv); });
         LSK.sides.forEach(function (S2) { S2.face.visible = wv > 0.02 && st.oSk > 0.02; });
         plan.visible = m <= 0.001; incL.visible = st.inc > 0 && wv > 0.5; incL.geometry.setDrawRange(0, Math.round(st.inc * 80) * 8 * 6);
         eoL.visible = st.eoInc > 0 && st.oEO < 0.25; eoL.geometry.setDrawRange(0, Math.round(st.eoInc * 80) * 8 * 6);
         muL.visible = st.muInc > 0 && st.oIO < 0.25; muL.geometry.setDrawRange(0, Math.round(st.muInc * 80) * 8 * 6);
-        lmDots.forEach(function (s) { s.visible = wv > 0.5; }); ingL.visible = umb.visible = wv > 0.5;
         perUpdate(st.per); setOp(mPer, 0.55 * (1 - 0.6 * sm((m - 1.2) / 0.3)));
         if (LEFT) { var eo = 1 - 0.68 * sm((m - 2.05) / 0.12) * (1 - sm((m - 3.01) / 0.1)); setOp(mEIA, eo); eiaMesh.renderOrder = eo < 0.97 ? 2 : 0; }   // zespolenie żylne za tętnicą widoczne
         iepUpdate(st.iep); setOp(mEA, wv); setOp(mEV, wv); iep.forEach(function (x) { x.visible = wv > 0.02; }); ligs.forEach(function (L) { L.visible = L.visible && wv > 0.3; });

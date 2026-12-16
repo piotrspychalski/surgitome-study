@@ -69,8 +69,19 @@
   }
   // lista zabiegów do „dalej/wstecz” po ostatnim kadrze: w zakładce Ulubione — kolejne ulubione, inaczej wszystkie
   // badania (kategoria „trials”) są ukryte: nie ma ich w pasku kategorii ani w kolejce „dalej”; dostępne z wyszukiwarki, po oznaczeniu gwiazdką — w Ulubionych
+  // kolejność jak w pasku nawigacji (kategoria → podgrupa z ANAT.SUBS → karta), nie jak w tablicy ANAT.PROCS: karty dopisywane w późniejszych
+  // plikach rdzenia (pierś, przeszczepienia) stoją w niej przed jelitem cienkim, a „Kolektomia” (podgrupa Kolektomie) za odbytnicą
   // SURGITOME-STUDY: studyVisible — w sesji ankiety tylko wybrane pozycje; studyNoFav — bez „Ulubionych”
-  function navList() { if (S.cat === 'fav' || S.cat === 'trials') return catProcs(S.cat); return A.PROCS.map(function (p, i) { return p.split ? -1 : i; }).filter(function (i) { return i >= 0 && studyVisible(i); }); }
+  function navList() {
+    if (S.cat === 'fav' || S.cat === 'trials') return catProcs(S.cat);
+    var out = [];
+    uiCats().forEach(function (c) {
+      if (c.id === 'fav') return;
+      var G = subsOf(c.id), L = G ? G.reduce(function (a, g) { return a.concat(g.ids); }, []) : catProcs(c.id);
+      L.forEach(function (i) { if (!A.PROCS[i].split && studyVisible(i)) out.push(i); });
+    });
+    return out;
+  }
   function uiCats() { return (studyNoFav() ? [] : [{ id: 'fav', name: 'Ulubione' }]).concat(A.CATS.filter(function (c) { return c.id !== 'trials' && catProcs(c.id).length; })); }
   function catProcs(cat) {
     if (cat === 'fav') return favIdx().filter(studyVisible);
@@ -141,7 +152,7 @@
     var keep = S.frame;
     FR = framesFor(curProc(), S.vi);
     renderTabs(); renderStrip();
-    var target = frame === 'first' ? 0 : frame === 'last' ? FR.length - 1 : frame === 'firstVar' ? Math.max(0, FR.findIndex(function (f) { return f.k === 'var' || f.k === 'endo'; })) : Math.min(keep, FR.length - 1);
+    var target = frame && frame.k ? Math.max(0, FR.findIndex(function (f) { return f.k === frame.k; })) : frame === 'first' ? 0 : frame === 'last' ? FR.length - 1 : frame === 'firstVar' ? Math.max(0, FR.findIndex(function (f) { return f.k === 'var' || f.k === 'endo'; })) : Math.min(keep, FR.length - 1);
     goTo(target, { fade: true });
     gcView();
   }

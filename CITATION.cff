@@ -8,8 +8,8 @@ authors:
     email: piotr.spychalski@gumed.edu.pl
     orcid: "https://orcid.org/0000-0001-7111-4660"
     affiliation: "Department of Oncological, Transplant and General Surgery, Medical University of Gdańsk, Gdańsk, Poland"
-version: "1.1.0"
-date-released: "2026-10-06"
+version: "1.2.0"
+date-released: "2026-12-16"
 license: MIT
 doi: 10.5281/zenodo.23185125
 identifiers:
@@ -23,7 +23,7 @@ identifiers:
     value: 10.5281/zenodo.23185126
     description: "Version 1.0.0"
 repository-code: "https://github.com/piotrspychalski/surgitome"
-url: "https://piotrspychalski.pl/surgitome/"
+url: "https://houseofebm.com/surgitome/"
 abstract: >-
   SURGITOME is an interactive, schematic 3D atlas of anatomy after gastrointestinal surgery.
   For 29 operations in oesophageal, gastric, bariatric, hepatopancreatobiliary, liver,

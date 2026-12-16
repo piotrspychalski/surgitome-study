@@ -442,10 +442,15 @@
       var mSpec = mat(C.gland, 0.72, { roughness: 0.7, depthWrite: false }), sp = sphere(1, mSpec, specG, 28); sp.scale.set(specR[0], specR[1], specR[2]); sp.quaternion.copy(tq); sp.position.copy(specP); sp.renderOrder = 4;
       var stm = sphere(tum[2], mat(C.tum, 1, { roughness: 0.75 }), specG, 18); stm.position.copy(tumP); stm.scale.set(1, 0.9, 0.85);
       if (op === 'bcs-wise') { var capS = sphere(1, mat(C.skin, 1, { roughness: 0.8 }), specG, 24); capS.scale.set(specR[0] * 0.85, specR[1] * 0.75, 0.35); capS.quaternion.copy(tq); capS.position.copy(specP).addScaledVector(tn, specR[2] * 0.92); }
-      // nici: krótka — górny brzeg, długa — boczny
-      var upP = specP.clone().add(new V3(0, specR[1], 0)), latP = specP.clone().addScaledVector(tgS, specR[0]);
-      specG.userData.su = tube([upP, upP.clone().add(new V3(0.2, 0.9, 0.3))], 0.05, mSut, specG); specG.userData.lu = tube([latP, latP.clone().addScaledVector(tgS, 1.2).add(new V3(0, -0.6, 0.4)), latP.clone().addScaledVector(tgS, 2.3).add(new V3(0, -1.6, 0.6))], 0.05, mSut, specG);
-      specG.userData.upP = upP; specG.userData.latP = latP;
+      // nici orientacyjne (konwencja ośrodka; uwaga autora 2026-12-11): 1 nić — brzeg górny, 2 — przyśrodkowy, 3 — dolny
+      var upV = new V3(0, 1, 0), medV = tgS.clone().negate(), thD = [upV, medV, upV.clone().negate()];
+      var thP = [specP.clone().addScaledVector(upV, specR[1]), specP.clone().addScaledVector(medV, specR[0]), specP.clone().addScaledVector(upV, -specR[1])];
+      specG.userData.th = thP.map(function (p0, k) {
+        var g2 = new THREE.Group(), dir = thD[k], side = new V3().crossVectors(dir, tn).normalize(); specG.add(g2); g2.visible = false;
+        for (var i = 0; i <= k; i++) { var o = p0.clone().addScaledVector(side, (i - k / 2) * 0.42); tube([o, o.clone().addScaledVector(dir, 0.7).addScaledVector(tn, 0.3), o.clone().addScaledVector(dir, 1.5).addScaledVector(side, (i - k / 2) * 0.3).addScaledVector(tn, 0.15)], 0.05, mSut, g2); }
+        return g2;
+      });
+      specG.userData.thP = thP; specG.userData.thD = thD;
       cavM = new THREE.Mesh(track(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), mat(C.cav, 1, { side: THREE.BackSide, roughness: 0.7 }));
       cavM.quaternion.setFromUnitVectors(new V3(0, 1, 0), tn); grp.add(cavM); cavM.visible = false;
       cavM.position.copy(specP).addScaledVector(tn, specR[2]);
@@ -456,12 +461,66 @@
       bedClips.forEach(function (c2) { c2.visible = false; });
       if (op === 'bcs-wle') {
         var wTip = tumP.clone().addScaledVector(tgS, -0.5).add(new V3(0, -0.3, 0)), wEntry = skinPt(tum[0] - 3.2, tum[1] + 1.4, 0.0), wOut = wEntry.clone().addScaledVector(V(B.N(tum[0] - 3.2)), 3.2).add(new V3(-0.8, 0.8, 0));
-        wire = new THREE.Group(); grp.add(wire);
-        tube([wOut, wEntry, wEntry.clone().lerp(wTip, 0.5), wTip], 0.055, mat('#8d969e', 1, { metalness: 0.75, roughness: 0.3 }), wire);
-        tube([wTip, wTip.clone().addScaledVector(tgS, 0.5).add(new V3(0, 0.25, 0.1))], 0.05, mat('#8d969e', 1, { metalness: 0.75, roughness: 0.3 }), wire);
+        wire = new THREE.Group(); grp.add(wire); var mWire = mat('#8d969e', 1, { metalness: 0.75, roughness: 0.3 }), wHook = wTip.clone().addScaledVector(tgS, 0.5).add(new V3(0, 0.25, 0.1));
+        tube([wOut, wEntry, wEntry.clone().lerp(wTip, 0.5), wTip], 0.055, mWire, wire);
+        tube([wTip, wHook], 0.05, mWire, wire);
+        // drut usunięty razem z preparatem: odcinek z haczykiem w guzie i koniec wystający z preparatu
+        var wDir = wEntry.clone().sub(wTip).normalize(); tube([wTip, wTip.clone().addScaledVector(wDir, specR[0] + 2.8)], 0.055, mWire, specG); tube([wTip, wHook], 0.05, mWire, specG);
         wire.userData.out = wOut; wire.userData.tip = wTip;
       }
     }
+
+    /* ================= BCS: mammograf śródoperacyjny — szuflada na preparat, ekran z obrazem RTG (uwaga autora 2026-12-11) ================= */
+    var mmg = null;
+    function xrTex() {
+      // obraz RTG preparatu: szary preparat, biały guz w części środkowej, w centrum guza znacznik — sprężynka (WLE: także drut z haczykiem)
+      var c = document.createElement('canvas'); c.width = 640; c.height = 406; var g = c.getContext('2d'), W = c.width, H = c.height, cx = W / 2, cy = H / 2 + 6;
+      var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+      var rx = op === 'bcs-wise' ? 262 : 172, ry = op === 'bcs-wise' ? 162 : 158, rT = Math.max(46, rx * tum[2] / specR[0]);
+      g.fillStyle = '#040506'; g.fillRect(0, 0, W, H);
+      g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.beginPath();
+      for (var a = 0; a <= 64; a++) { var an = a / 64 * Math.PI * 2, rr = rx * (0.94 + 0.06 * Math.sin(an * 3 + 1) + 0.03 * Math.sin(an * 7)); if (a) g.lineTo(rr * Math.cos(an), rr * Math.sin(an)); else g.moveTo(rr * Math.cos(an), rr * Math.sin(an)); }
+      g.closePath(); var gr = g.createRadialGradient(0, 0, 10, 0, 0, rx); g.fillStyle = '#7b7f84'; if (gr) { gr.addColorStop(0, '#9a9ea3'); gr.addColorStop(0.75, '#7b7f84'); gr.addColorStop(1, '#55595e'); g.fillStyle = gr; } g.fill(); g.clip();
+      for (var i = 0; i < 90; i++) { var x0 = (rnd() - 0.5) * 2 * rx, y0 = (rnd() - 0.5) * 2 * rx; g.strokeStyle = 'rgba(205,210,215,' + (0.05 + 0.1 * rnd()).toFixed(2) + ')'; g.lineWidth = 2 + 6 * rnd(); g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(x0 + 60 * (rnd() - 0.5), y0 + 60 * (rnd() - 0.5), x0 + 90 * (rnd() - 0.5), y0 + 90 * (rnd() - 0.5), x0 + 120 * (rnd() - 0.5), y0 + 120 * (rnd() - 0.5)); g.stroke(); }
+      g.restore();
+      // guz: biała zmiana z wypustkami
+      g.save(); g.translate(cx, cy); g.shadowColor = 'rgba(255,255,255,0.6)'; g.shadowBlur = 10; g.fillStyle = '#e4e7ea'; g.strokeStyle = '#e4e7ea'; g.beginPath();
+      for (var b = 0; b <= 28; b++) { var ab = b / 28 * Math.PI * 2, rb2 = rT * (0.82 + 0.18 * rnd()); if (b) g.lineTo(rb2 * Math.cos(ab), rb2 * 0.9 * Math.sin(ab)); else g.moveTo(rb2 * Math.cos(ab), rb2 * 0.9 * Math.sin(ab)); }
+      g.closePath(); g.fill(); g.lineWidth = 2;
+      for (var sp2 = 0; sp2 < 12; sp2++) { var as = sp2 / 12 * Math.PI * 2 + rnd() * 0.3; g.beginPath(); g.moveTo(rT * 0.8 * Math.cos(as), rT * 0.72 * Math.sin(as)); g.lineTo(rT * (1.25 + 0.25 * rnd()) * Math.cos(as), rT * (1.1 + 0.2 * rnd()) * Math.sin(as)); g.stroke(); }
+      g.restore();
+      function bright(draw) { g.save(); g.lineCap = 'round'; g.strokeStyle = '#1b1f23'; g.lineWidth = 6; draw(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; draw(); g.restore(); }
+      // drut z haczykiem: z górno-bocznego brzegu preparatu do centrum guza
+      if (op === 'bcs-wle') bright(function () { g.beginPath(); g.moveTo(cx - rx * 1.25, cy - ry * 0.95); g.lineTo(cx - 5, cy - 3); g.quadraticCurveTo(cx + 14, cy + 4, cx + 10, cy + 18); g.stroke(); });
+      // znacznik: sprężynka w centrum guza
+      bright(function () { g.save(); g.translate(cx + 4, cy + 4); g.rotate(-0.5); g.beginPath(); for (var k = 0; k <= 60; k++) { var u = k / 60, xx = -16 + 32 * u, yy = 7 * Math.sin(u * Math.PI * 2 * 4.5); if (k) g.lineTo(xx + 3 * Math.cos(u * Math.PI * 9), yy); else g.moveTo(xx, yy); } g.stroke(); g.restore(); });
+      // skala 1 cm (1 cm ≈ 0,69 jednostki modelu)
+      var px = rx / specR[0] / 1.45; g.strokeStyle = '#e8ecef'; g.lineWidth = 3; g.beginPath(); g.moveTo(W - 34 - px, H - 26); g.lineTo(W - 34, H - 26); g.stroke();
+      g.fillStyle = '#e8ecef'; g.font = '600 20px sans-serif'; g.textAlign = 'right'; g.fillText('1 cm', W - 34, H - 36);
+      var tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx;
+    }
+    if (bcs && specG) {
+      mmg = new THREE.Group(); grp.add(mmg); mmg.position.set(-31.5, -6.0, 4.5); mmg.rotation.y = -12 * Math.PI / 180;
+      var mCab = mat('#e2e6ea', 1, { roughness: 0.5 }), mDark = mat('#20262c', 1, { roughness: 0.8 }), mTrim = mat('#a4aeb6', 1, { metalness: 0.4, roughness: 0.4 });
+      smallBox(10.6, 10.4, 8.0, mCab, mmg).position.set(0, 6.4, 0);
+      smallBox(11.0, 0.8, 8.4, mTrim, mmg).position.set(0, 0.8, 0);
+      [[-4.8, -3.6], [4.8, -3.6], [-4.8, 3.6], [4.8, 3.6]].forEach(function (q2) { sphere(0.45, mDark, mmg, 12).position.set(q2[0], 0.3, q2[1]); });
+      smallBox(9.6, 3.6, 0.06, mDark, mmg).position.set(0, 7.5, 4.03);   // otwór komory
+      var drw = new THREE.Group(); mmg.add(drw); drw.position.set(0, 5.7, 0);   // szuflada: tacka z niskim brzegiem
+      smallBox(9.2, 0.25, 7.2, mTrim, drw); smallBox(9.8, 1.3, 0.3, mCab, drw).position.set(0, 0.5, 4.2);
+      var door = new THREE.Group(); mmg.add(door); smallBox(9.8, 3.9, 0.3, mCab, door).position.set(0, 7.5, 4.25); smallBox(3.2, 0.28, 0.35, mTrim, door).position.set(0, 8.9, 4.5);
+      var lamp = sphere(0.3, mat('#5a6168', 1, { emissive: '#ffb020', emissiveIntensity: 0 }), mmg, 12); lamp.position.set(4.3, 10.6, 4.05);
+      // monitor na ramieniu nad lewą częścią aparatu
+      var post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 12)), mTrim); post.position.set(-2.5, 12.3, -1.8); mmg.add(post);
+      var mon = smallBox(13.6, 8.8, 0.5, mDark, mmg); mon.position.set(-4.2, 16.5, -1.5);
+      var blk = new THREE.Mesh(track(new THREE.PlaneGeometry(13.0, 8.25)), track(new THREE.MeshBasicMaterial({ color: '#050607' }))); blk.position.set(0, 0, 0.26); mon.add(blk);
+      var scrM = track(new THREE.MeshBasicMaterial({ map: track(xrTex()), transparent: true, opacity: 0 }));
+      var scr = new THREE.Mesh(track(new THREE.PlaneGeometry(13.0, 8.25)), scrM); scr.position.set(0, 0, 0.28); mon.add(scr);
+      mmg.visible = false; mmg.userData = { drw: drw, door: door, lamp: lamp, scr: scr, sx: 13.0 / 640, sy: 8.25 / 406 };
+    }
+    // punkt na ekranie mammografu (piksele obrazu) → współrzędne sceny
+    function scrPt(px, py) { var u = mmg.userData; mmg.updateMatrixWorld(true); return u.scr.localToWorld(new V3((px - 320) * u.sx, (203 - py) * u.sy, 0.05)); }
+    function specC() { return specP.clone().applyQuaternion(specG.quaternion).add(specG.position); }
 
     /* ================= mastektomia, rekonstrukcja: płaszczyzna preparowania, implant, macierz, ekspander ================= */
     var mPlane = mat('#ffffff', 0.62, { vertexColors: true, side: THREE.DoubleSide, depthWrite: false }), plane = null, planeC = new THREE.Color(C.plane), retro = null, retroC = new THREE.Color('#7fc6e8');
@@ -571,12 +630,13 @@
     if (sln || tad) {
       needle = new THREE.Group(); var ndl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, 3.2, 8)), mat('#aab3bb', 1, { metalness: 0.8 })), bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.4, 0.4, 3.2, 14)), mat('#e9eef2', 0.85));
       ndl.position.y = 1.6; bar.position.y = 4.8; needle.add(ndl, bar); grp.add(needle); needle.visible = false;
-      [0, 90, 180, 270].forEach(function (a) { var p = circPts(B.BR.c, B.BR.areola + 0.1, 1, a, a)[0], s2 = sphere(0.35, mat(C.blue, 0.85, { depthWrite: false }), grp, 12); s2.position.copy(PV(p[0], p[1], skinH(p[0], p[1]) - 0.4)); s2.scale.set(1, 1, 0.5); s2.visible = false; s2.renderOrder = 7; dots.push(s2); });
+      // znaczniki podane w skórę nad guzem, na godzinie guza (uwaga autora 2026-12-11; dawniej 4 punkty wokół otoczki)
+      var bleb = sphere(0.5, mat(C.blue, 0.85, { depthWrite: false }), grp, 14); bleb.position.copy(PV(tum[0], tum[1], skinH(tum[0], tum[1]) - 0.3)); bleb.quaternion.setFromUnitVectors(new V3(0, 0, 1), V(B.N(tum[0]))); bleb.scale.set(1, 1, 0.45); bleb.visible = false; bleb.renderOrder = 7; dots.push(bleb);
     }
-    // naczynie chłonne (niebieskie) od splotu podotoczkowego do węzła wartowniczego
+    // naczynie chłonne (niebieskie) od skóry nad guzem do węzła wartowniczego
     var lymphC = null, lymphM = null;
     if (sln || tad) {
-      var n0 = B.NODES[0], lp = [B.P(-12.6, 1.4, B.M_PEC + 1.6), B.P(-14.8, 2.8, B.M_PEC + 1.2), B.P(-16.6, 4.4, 2.1), B.P(n0[0] + 0.4, n0[1] - 0.5, n0[2])];
+      var n0 = B.NODES[0], lp = [B.P(tum[0], tum[1], skinH(tum[0], tum[1]) - 0.35), B.P(-15.9, 4.1, skinH(-15.9, 4.1) - 0.6), B.P(-17.3, 5.0, 2.0), B.P(n0[0] + 0.4, n0[1] - 0.5, n0[2])];
       lymphC = curve(lp); var lg = track(new THREE.TubeGeometry(lymphC, 60, 0.1, 6, false)); lymphM = new THREE.Mesh(lg, mat(C.blue, 1, { emissive: '#0a1a6a', emissiveIntensity: 0.6 })); grp.add(lymphM); lymphM.visible = false; lymphM.userData.g = lg;
     }
     var lclip = null; if (sln) { lclip = smallBox(0.4, 0.09, 0.1, mClip); lclip.position.copy(lymphC.getPointAt(0.86)); lclip.lookAt(lymphC.getPointAt(0.9)); lclip.visible = false; }
@@ -611,7 +671,9 @@
       n1: lab('Węzły poziomu I', 'bocznie od mięśnia piersiowego mniejszego', C.n1), n2: lab('Węzły poziomu II', 'za mięśniem piersiowym mniejszym', C.n2), n3: lab('Węzły poziomu III', 'podobojczykowe', C.n3),
       rib: lab('Żebra i mięśnie międzyżebrowe', '', '#9a8f7a')
     };
-    if (bcs) { L.wire = lab('Drut z haczykiem', 'założony przed operacją', '#7d868e'); L.spec = lab('Preparat', 'guz z marginesem prawidłowej tkanki', C.gland); L.su = lab('Krótka nić', 'brzeg górny', C.sut); L.lu = lab('Długa nić', 'brzeg boczny', C.sut);
+    if (bcs) { L.wire = lab('Drut z haczykiem', 'założony przed operacją', '#7d868e'); L.spec = lab('Preparat', 'guz z marginesem prawidłowej tkanki', C.gland); L.th1 = lab('1 nić', 'brzeg górny', C.sut); L.th2 = lab('2 nici', 'brzeg przyśrodkowy', C.sut); L.th3 = lab('3 nici', 'brzeg dolny', C.sut);
+      L.mmg = lab('Mammograf śródoperacyjny', 'RTG preparatu w sali operacyjnej', '#7d868e'); L.xTum = lab('Guz', 'biały, w części środkowej preparatu', '#9aa3ab'); L.xMark = lab('Znacznik w guzie', 'sprężynka w żelu, założona przy biopsji', '#9aa3ab');
+      if (op === 'bcs-wle') L.xWire = lab('Drut z haczykiem', 'usunięty razem z preparatem', '#8d969e');
       L.cav = lab('Loże po wycięciu', 'od tkanki podskórnej do powięzi', C.cav); L.clips = lab('Klipsy tytanowe', 'ściany i dno loży — boost', '#8f98a2'); L.ink = lab('Margines', '„no ink on tumour”', A.COL.cut, 'cut');
       if (op === 'bcs-rb') { L.ring = lab('Pierścień deepitelializowany', 'między dwoma okręgami', C.dermis); L.purse = lab('Szew okrężny (round block)', 'niewchłanialny, do średnicy otoczki', C.sut); L.adv = lab('Przesunięte płaty gruczołu', 'ubytek zamknięty', '#d9a66a'); }
       if (op === 'bcs-wise') { L.ped = lab('Szypuła górno-przyśrodkowa', 'skóra deepitelializowana', C.dermis); L.newN = lab('Nowe położenie brodawki', 'otwór „dziurki od klucza”', '#8a6a5c', 'ghost'); L.pill = lab('Filary gruczołu zszyte', 'blizna w kształcie odwróconego T', '#d9a66a'); L.sym = lab('Pierś przeciwna', 'symetryzacja', C.skin); }
@@ -623,7 +685,7 @@
     if (diep) { L.flap = lab('Płat DIEP', 'skóra i tkanka podskórna podbrzusza', C.fat); L.perf = lab('Perforator', 'przez mięsień prosty brzucha', C.art); L.diea = lab('Naczynia nabrzuszne dolne głębokie', 'szypuła płata', C.art); L.rect = lab('Mięsień prosty brzucha', 'zachowany', C.rect);
       L.ima = lab('Tętnica i żyła piersiowa wewnętrzna', 'III przestrzeń międzyżebrowa', C.art); L.anA = lab('Zespolenie tętnicze', 'koniec-do-końca', C.art); L.anV = lab('Zespolenie żylne', 'sprzęgacz (coupler)', C.vein); L.umb = lab('Pępek', 'przemieszczony', '#a86a5c'); L.abdC = lab('Zamknięcie podbrzusza', 'jak plastyka powłok', '#7d4a42'); L.ssm = lab('Wyspa skórna płata', 'w miejscu otoczki', C.skin); L.win = lab('Okno w mięśniu piersiowym większym', '', C.pec); }
     if (ensm) { L.port = lab('Port jednodostępowy', 'insuflacja CO₂', '#4a5560'); L.scope = lab('Optyka', '', '#2d3540'); L.en = lab('Narzędzie energetyczne', '', '#9aa3ab'); L.rplane = lab('Przestrzeń zagruczołowa', 'na powięzi mięśnia piersiowego większego', '#4a9ac2'); L.out = lab('Gruczoł wydobyty przez pachę', '', '#d9a66a'); }
-    if (sln || tad) { L.inj = lab('Wstrzyknięcie podotoczkowe', 'Tc-99m i barwnik niebieski', C.blue); L.lymph = lab('Niebieskie naczynie chłonne', '', C.blue); L.sln = lab('Węzeł wartowniczy', 'gorący i niebieski', C.blue); L.probe = lab('Sonda gamma', '', '#5d6b78');
+    if (sln || tad) { L.inj = lab('Wstrzyknięcie nad guzem', 'Tc-99m i barwnik niebieski — śródskórnie', C.blue); L.lymph = lab('Niebieskie naczynie chłonne', '', C.blue); L.sln = lab('Węzeł wartowniczy', 'gorący i niebieski', C.blue); L.probe = lab('Sonda gamma', '', '#5d6b78');
       L.c0 = lab('Najgorętszy węzeł', '1250 imp./10 s (100%)', C.hot); L.c1 = lab('Drugi węzeł', '180 imp./10 s (14%) — usunięty', C.hot); L.cb = lab('Loże', '40 imp./10 s (3%) — koniec', '#5d6b78'); L.tbl = lab('Pomiar ex vivo', '≥ 10% najgorętszego — usunąć', C.hot); }
     if (sln) L.lcl = lab('Klips na naczyniu chłonnym', 'doprowadzającym', '#8f98a2');
     if (tad) { L.clipN = lab('Węzeł z klipsem', 'przerzut przed leczeniem', '#8f98a2'); L.seed = lab('Znacznik', 'ziarno I-125 / magnetyczny', '#8a949e'); L.probe2 = lab('Detektor znacznika', '', '#6d5a8a'); L.x = lab('RTG preparatu', 'klips w wyciętym węźle', '#e8ecef'); L.n3x = lab('3 węzły', 'węzeł z klipsem + 2 wartownicze', C.n1); }
@@ -664,8 +726,22 @@
             var sOff = op === 'bcs-wise' ? new V3(-7, 5.5, 2) : new V3(-2.5, 1.5, 0);
             specG.position.copy(side2).multiplyScalar(6 * so).addScaledVector(sOff, so);
             if (fk === 'clip') { specG.position.copy(side2).multiplyScalar(6).add(sOff); }
-            var su = cl > 0.12 || fk === 'close'; specG.userData.su.mesh.visible = su; specG.userData.lu.mesh.visible = cl > 0.25;
-            bedClips.forEach(function (c2, i) { c2.visible = (cl > 0.4 + i * 0.1 || (m > T.clip[1] && cs < 0.15)) && !fP; });
+            specG.quaternion.identity();
+            specG.userData.th.forEach(function (g2, k) { g2.visible = cl > 0.08 + k * 0.12; });
+            bedClips.forEach(function (c2, i) { c2.visible = (cl > 0.48 + i * 0.09 || (m > T.clip[1] && cs < 0.15)) && !fP; });
+            // mammografia preparatu: preparat płasko na tacce wysuniętej szuflady (brzeg górny ku tyłowi aparatu), szuflada zamknięta, zdjęcie, obraz na ekranie
+            if (mmg) {
+              var mq = lin('mmg', m), U = mmg.userData; mmg.visible = fk === 'mmg';
+              if (fk === 'mmg') {
+                var dz = 7 * (1 - sm((mq - 0.42) / 0.14)), mv = sm((mq - 0.04) / 0.34); U.drw.position.z = dz; U.door.visible = dz < 0.15;
+                var A0 = specP.clone().add(side2.clone().multiplyScalar(6)).add(sOff), B0 = new V3(0, 5.83 + specR[2], dz).applyEuler(mmg.rotation).add(mmg.position);
+                var qF = new THREE.Quaternion().setFromUnitVectors(tn, new V3(0, 1, 0)), back = new V3(0, 0, -1).applyEuler(mmg.rotation), top2 = new V3(0, 1, 0).applyQuaternion(qF); top2.y = 0;
+                qF.premultiply(new THREE.Quaternion().setFromUnitVectors(top2.normalize(), back));
+                var qS = new THREE.Quaternion().slerp(qF, mv), cS = A0.lerp(B0, mv).add(new V3(0, 4 * Math.sin(Math.PI * mv), 0));
+                specG.quaternion.copy(qS); specG.position.copy(cS).sub(specP.clone().applyQuaternion(qS));
+                U.lamp.material.emissiveIntensity = mq > 0.57 && mq < 0.68 ? 1.8 : 0; U.scr.material.opacity = sm((mq - 0.64) / 0.1);
+              }
+            }
             if (cavM) { cavM.visible = op !== 'bcs-wise' && cav.r > 0.05; var csc = cav.r / Math.max(0.01, specR[0] * 0.95); cavM.scale.set(specR[0] * 0.95 * csc, 2 * specR[2] * 0.95 * csc + 0.05, specR[1] * 0.95 * csc); }
             if (tumM) tumM.visible = !(ex > 0.25);
           }
@@ -855,7 +931,9 @@
         /* ---- węzeł wartowniczy / TAD: znaczniki, sonda, wycięcie, pomiar ---- */
         if (sln || tad) {
           var inj = sm((acc - 0.02) / 0.2), mig = sm((acc - 0.22) / 0.3), ly = lin('lymph', m), pq = lin('probe', m), ex3 = lin('exc', m), cn2 = lin('count', m), lq = lin('loc', m), sq = lin('sln', m), xq = lin('xray', m);
-          needle.visible = fk === 'acc' && acc > 0.02 && acc < 0.26; var np = circPts(B.BR.c, B.BR.areola + 0.1, 1, 200 + acc * 600, 200 + acc * 600)[0]; aim(needle, skinPt(np[0], np[1], -0.3), V(B.N(np[0])).add(new V3(0, -0.3, 0)));
+          // dwa wkłucia w to samo miejsce nad guzem: Tc-99m, potem barwnik niebieski; igła prawie równolegle do skóry (śródskórnie)
+          var nu = clamp01((acc - 0.02) / 0.24), nIn = Math.abs(Math.sin(nu * Math.PI * 2)); needle.visible = fk === 'acc' && acc > 0.02 && acc < 0.26;
+          aim(needle, skinPt(tum[0] + 0.35, tum[1] - 0.45, 0.3 - 0.6 * nIn), V(B.N(tum[0])).multiplyScalar(0.55).add(new V3(0.35, -0.8, 0)));
           dots.forEach(function (dd, i) { dd.visible = (fk === 'acc' && inj > i * 0.22 && acc < 0.7); });
           var lyOn = (fk === 'acc' && mig > 0) || fk === 'lymph' || (fk === 'probe') || (tad && (fk === 'sln' || fk === 'loc')); lymphM.visible = lyOn;
           lymphM.userData.g.setDrawRange(0, Math.round((fk === 'acc' ? mig : 1) * 60) * 6 * 6);
@@ -914,10 +992,16 @@
         if (L.block) put(L.block, nodeM[1].getWorldPosition(new V3()).add(new V3(0, 0.5, 0.6)), (kind === 'alnd' && fk === 'rem' && lin('rem', m) < 0.7 && lin('rem', m) > 0.1) || (O.alnd && fk === 'alnd' && lin('alnd', m) > 0.6));
         if (bcs) {
           put(L.wire, wire ? wire.userData.out : null, !!wire && wire.visible && (fA && acc > 0.1 || fk === 'loc'));
-          put(L.spec, specG && specG.visible ? specP.clone().add(specG.position) : null, fk === 'exc' && lin('exc', m) > 0.6 || (fk === 'clip' && lin('clip', m) < 0.2));
-          put(L.ink, specG && specG.visible ? specP.clone().add(specG.position).add(new V3(0, -specR[1], 0)) : null, fk === 'exc' && lin('exc', m) > 0.85);
-          put(L.su, specG ? specG.userData.upP.clone().add(specG.position).add(new V3(0.2, 0.9, 0.3)) : null, fk === 'clip' && lin('clip', m) > 0.18);
-          put(L.lu, specG ? specG.userData.latP.clone().add(specG.position).add(new V3(-1.5, -1.0, 0.5)) : null, fk === 'clip' && lin('clip', m) > 0.3);
+          put(L.spec, specG && specG.visible ? specC() : null, fk === 'exc' && lin('exc', m) > 0.6 || (fk === 'clip' && lin('clip', m) < 0.2) || (fk === 'mmg' && lin('mmg', m) > 0.08 && lin('mmg', m) < 0.4));
+          put(L.ink, specG && specG.visible ? specC().add(new V3(0, -specR[1], 0)) : null, fk === 'exc' && lin('exc', m) > 0.85);
+          [L.th1, L.th2, L.th3].forEach(function (Lt, k) { put(Lt, specG ? specG.userData.thP[k].clone().addScaledVector(specG.userData.thD[k], 1.6).add(specG.position) : null, fk === 'clip' && lin('clip', m) > 0.14 + k * 0.12); });
+          if (mmg) {
+            var mq2 = lin('mmg', m), mOn = fk === 'mmg';
+            put(L.mmg, mOn ? new V3(-5.3, 11.6, 4.0).applyEuler(mmg.rotation).add(mmg.position) : null, mOn && mq2 < 0.62);
+            put(L.xTum, mOn ? scrPt(395, 235) : null, mOn && mq2 > 0.74);
+            put(L.xMark, mOn ? scrPt(326, 212) : null, mOn && mq2 > 0.8);
+            if (L.xWire) put(L.xWire, mOn ? scrPt(170, 112) : null, mOn && mq2 > 0.86 && !MOBILE);
+          }
           put(L.cav, cavM ? cavM.position.clone() : (specP ? specP.clone() : null), (fk === 'exc' && lin('exc', m) > 0.7 && op !== 'bcs-wise') || (fk === 'clip' && lin('clip', m) < 0.35 && op !== 'bcs-wise'));
           put(L.clips, bedClips.length ? bedClips[3].position.clone() : null, fk === 'clip' && lin('clip', m) > 0.6);
           if (op === 'bcs-rb') { put(L.ring, anchorS(B.BR.c[0] + 1.2, B.BR.c[1] - 2.6), (fA && acc > 0.3 && acc < 0.8) || fk === 'loc' && false); put(L.purse, anchorS(B.BR.c[0] - 1.6, B.BR.c[1] + 1.6), fk === 'close' && lin('close', m) > 0.55 || fP); put(L.adv, specP ? specP.clone() : null, fk === 'close' && lin('close', m) > 0.15 && lin('close', m) < 0.6); }
@@ -983,7 +1067,7 @@
           put(L.inc, anchorS(-21.0, 6.6), fA);
         }
         if (sln || tad) {
-          put(L.inj, anchorS(B.BR.c[0] - 1.2, B.BR.c[1] - 2.4), fA && acc > 0.05 && acc < 0.45);
+          put(L.inj, anchorS(tum[0] + 0.9, tum[1] - 1.5), fA && acc > 0.05 && acc < 0.45);
           put(L.lymph, lymphC.getPointAt(0.45), (fA && acc > 0.3 && acc < 0.6) || fk === 'lymph' || (tad && fk === 'sln' && lin('sln', m) < 0.4));
           put(L.sln, nodeM[0].position.clone(), fk === 'lymph' && lin('lymph', m) > 0.35 || (tad && fk === 'sln' && lin('sln', m) > 0.4) || (sln && fk === 'probe' && lin('probe', m) > 0.6) || (sln && fk === 'exc'));
           put(L.lcl, lclip ? lclip.position.clone() : null, sln && fk === 'exc' && lin('exc', m) > 0.3);

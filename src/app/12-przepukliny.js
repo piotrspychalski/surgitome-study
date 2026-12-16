@@ -106,6 +106,10 @@
       spP: { space: 1, xa: function () { return 0; }, xb: function () { return H.hw + 2.6; }, dep: function (x0, y, st) { var b = DF + tfD(x0, y) + T.tf; return [b, b + gPre(x0, y, st)]; }, disp: hwP, nx: 14 }
     };
     if (UMB) { LAY.skin.nx = LAY.fat.nx = 26; }
+    /* przezroczystość warstw przekroju — ten sam styl co tułów slajdu „Dostęp” (uwaga autora 2026-12-08: bez osobnych nieprzezroczystych brył):
+       OPS — powierzchnie (przód, tył, brzegi), COPS — ściana przekroju i stopnie okna (jak na rycinie przekroju: czytelna, tkanka podskórna lżejsza) */
+    var OPS = { skin: 0.62, fat: 0.3, scarpa: 0.5, eoM: 0.78, eoL: 0.78, alba: 0.85, rect: 0.7, io: 0.72, postM: 0.85, postL: 0.85, taM: 0.72, taL: 0.72, tf: 0.62, pre: 0.4, per: 0.66 },
+      COPS = { skin: 0.92, fat: 0.62, scarpa: 0.85 };
     var grp = new THREE.Group(), labels = [], bands = [];
     function matOf(col, op0, vc) { var m = track(new THREE.MeshStandardMaterial({ color: vc ? '#ffffff' : col, vertexColors: !!vc, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: op0 == null ? 1 : op0 })); m.userData.op = op0 == null ? 1 : op0; return m; }
     // pasmo: przód, tył, brzegi (x0a, x0b) i ściana przekroju (wiersz iCut); trójkąty uporządkowane wierszami — zakres rysowania obcina bryłę na poziomie przekroju
@@ -153,10 +157,19 @@
     }
     var KEYS = ['skin', 'fat', 'scarpa', 'eoM', 'eoL', 'alba', 'rect', 'io', 'postM', 'postL', 'taM', 'taL', 'tf', 'pre', 'per'].concat(op === 'tar' ? ['spR', 'spT'] : op === 'acs' ? ['spF', 'spE'] : ['spP']);
     [-1, 1].forEach(function (s) { KEYS.forEach(function (k) { band(k, s); }); });
-    /* tułów ze slajdu „Dostęp” (12-powloki: wallTorso) nad oknem: przekrój jest wycięty z tej samej ściany; skóra tułowia zaczyna się nad najgłębszym
-       stopniem okna i ma to samo uwypuklenie przepukliny (odświeżane, gdy worek się cofa); w kadrze TK i w widoku całej bryły — ukryty */
-    var yTorso = ROWS[Math.min(NY, iTopCut + Math.round(1.5 / DY))] + 0.25, torsoK = -1, torso = wallTorso({ clip: function (x, y) { return y < yTorso; }, off: function (x, y) { return -bulge(x, y, { k: 1 }); } });
-    grp.add(torso.grp);
+    /* tułów ze slajdu „Dostęp” (12-powloki: wallTorso) — cały zabieg na tym samym modelu powłok (uwaga autora 2026-12-08). Przekrój jest wycięty z tej ściany:
+       pasma warstw od poziomu przekroju w górę (warstwy głębsze sięgają dalej ku głowie — stopnie jak w atlasie), poza nimi tułów z tym samym uwypukleniem
+       przepukliny i odsunięciem mięśni prostych (odświeżane z osią czasu). Część usunięta przekrojem (od strony stóp) zostaje jako cień; w kadrze z całą bryłą
+       (wall: 'full') tułów poza bryłą; w kadrze TK — ukryty */
+    var yTopOf = function (terr) { return ROWS[Math.min(NY, iTopCut + Math.round(terr / DY))]; }, ySkinTop = yTopOf(0), yRectTop = yTopOf(0.5);
+    function clipSec(x, y, part) { return y >= H.cut - 1e-6 && y < (part === 'skin' || part === 'lm' ? ySkinTop : yRectTop); }
+    function clipFull(x, y) { return y >= Y0 && y <= YT; }
+    function torsoOff(st) { return function (x, y) { return -bulge(x, y, st); }; }
+    function torsoDisp(st) { return function (y) { return hwA(y, st); }; }
+    var ST1 = { k: 1, cA: 0 }, torsoMode = 'sec', torsoKey = '', GHOST = 0.22;
+    var torso = wallTorso({ clip: function (x, y, part) { return y < H.cut - 1e-6 || clipSec(x, y, part); }, off: torsoOff(ST1), disp: torsoDisp(ST1) });
+    var ghost = wallTorso({ clip: function (x, y) { return y >= H.cut - 1e-6; }, off: torsoOff(ST1), disp: torsoDisp(ST1) });
+    grp.add(torso.grp, ghost.grp); ghost.fade(GHOST);
     // worek przepuklinowy: kopuła między przyśrodkowymi brzegami otrzewnej (x = ±hwP) a tkanką podskórną; zawartość: pętle jelita (przepuklina w bliźnie) albo tłuszcz (pępkowa)
     var SNX = 16, sacNV = (NY + 1) * (SNX + 1), sacG = track(new THREE.BufferGeometry());
     sacG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sacNV * 3), 3));
@@ -266,7 +279,7 @@
     }
     var perfCut = false;
     function vesUpdate(st, isCT, full, m) {
-      var ya = ROWS[full || isCT ? 0 : iCutCut], yb = ROWS[full || isCT ? NY : iTopCut];
+      var ya = ROWS[full || isCT ? 0 : iCutCut], yb = full || isCT ? ROWS[NY] : yRectTop;   // naczynia przekroju do górnego stopnia mięśnia prostego — dalej tułów
       vesT.forEach(function (T0) {
         var pts = isCT ? [] : vesPath(T0.v, ya, yb).map(function (q) { var x0 = q[0] + (T0.kd === 'v' ? 0.16 : 0); return at(x0, q[1], q[2], T0.s, st, 'A'); });
         T0.m.visible = pts.length > 1; if (T0.m.geometry) T0.m.geometry.dispose(); T0.m.geometry = pts.length > 1 ? wallTubeGeo(pts, T0.v.r * 1.6) : new THREE.BufferGeometry();
@@ -361,6 +374,8 @@
     var lastKey = '', cutY = H.cut;
     var tool = { d: d, grp: grp, overlay: false, labels: labels,
       update: function (m) {
+        grp.visible = m >= -1e-3;   // slajd „Dostęp” (m < 0): sam wspólny model powłok (12-dostep)
+        if (!grp.visible) { labels.forEach(function (L) { L.alpha = 0; }); return; }
         var fr = FR[S.frame] || {}, isCT = fr.kind === 'ct', full = isCT || fr.wall === 'full', st = stateAt(isCT ? 0 : m), iCut = full ? 0 : iCutCut, iTop = full ? NY : iTopCut;
         cutY = ROWS[iCut];
         var key = m.toFixed(4) + (isCT ? 't' : full ? 'f' : 'c');
@@ -368,11 +383,19 @@
           lastKey = key;
           bands.forEach(function (o) { bandUpdate(o, st, iCut, full ? iTop : Math.min(NY, iTop + Math.round((o.L.terr || 0) / DY))); });
           sacUpdate(st, iCut, iTop); meshUpdate(st, iCut, iTop); nerveUpdate(st, cutY, ROWS[iTop]);
-          if (Math.abs(st.k - torsoK) > 1e-3) { torsoK = st.k; torso.refresh(function (x, y) { return -bulge(x, y, st); }); } vesUpdate(st, isCT, fr.wall === 'full', m);
+          var mode = isCT ? 'ct' : full ? 'full' : 'sec', tk = st.k.toFixed(3) + '|' + st.cA.toFixed(3);
+          if (mode !== 'ct' && mode !== torsoMode) { torsoMode = mode; torso.setClip(mode === 'full' ? clipFull : function (x, y, part) { return y < H.cut - 1e-6 || clipSec(x, y, part); }); torsoKey = ''; }
+          if (mode !== 'ct' && tk !== torsoKey) { torsoKey = tk; torso.refresh(torsoOff(st), torsoDisp(st)); if (mode === 'sec') ghost.refresh(torsoOff(st), torsoDisp(st)); }
+          vesUpdate(st, isCT, fr.wall === 'full', m);
         }
-        torso.grp.visible = !full && !isCT;
+        torso.grp.visible = !isCT; ghost.grp.visible = !isCT && !full;
         var fa = st.fade;
-        bands.forEach(function (o) { if (o.L.space) { var fm = 1 - 0.85 * st.mesh; o.mat.opacity = 0.35 * fm; o.cmat.opacity = 0.55 * fm; return; } var f = o.L.fade != null ? 1 - (1 - o.L.fade) * fa : 1; o.mat.opacity = o.cmat.opacity = o.emat.opacity = f; o.mat.depthWrite = o.cmat.depthWrite = o.emat.depthWrite = f > 0.99; });
+        bands.forEach(function (o) {
+          if (o.L.space) { var fm = 1 - 0.85 * st.mesh; o.mat.opacity = 0.35 * fm; o.cmat.opacity = 0.55 * fm; return; }
+          // styl modelu powłok (slajd „Dostęp”): powierzchnie warstw półprzezroczyste (OPS), ściana przekroju czytelna (COPS); w kadrze TK — pełne
+          var f = o.L.fade != null ? 1 - (1 - o.L.fade) * fa : 1, a1 = f * (isCT ? 1 : OPS[o.key] || 1), a2 = f * (isCT ? 1 : COPS[o.key] || 1);
+          o.mat.opacity = o.emat.opacity = a1; o.cmat.opacity = a2; o.mat.depthWrite = o.emat.depthWrite = a1 > 0.99; o.cmat.depthWrite = a2 > 0.99;
+        });
         sacM.opacity = 0.9 * st.sac; sac.visible = st.sac > 0.01;
         meshMat.opacity = st.mesh; meshG.forEach(function (o) { o.m.visible = st.mesh > 0.01; });
         bowels.forEach(function (b) {
@@ -392,7 +415,7 @@
       } };
     // TK: przekrój poprzeczny (rysunek 2D), pomiar RDR, objętości worka i jamy brzusznej
     if (d.op === 'tar' || d.op === 'acs') M.ctCustom = { yMax: H.yc + H.hl + 1.8, yMin: -14.2, y0: H.yc, draw: function (g, cw, ch, dpr, y) { hwDrawCT(g, cw, ch, dpr, y, { H: H, DF: DF, D2: D2, semi: semi, Wd: Wd, hwAt: hwAt, gLat: gLat, fatBot: fatBot, bulge: bulge, tfD: tfD, taTop: taTop, eoTh: eoTh, st: stateAt(0) }); } };
-    tool.test = { hwA: function (m) { return hwA(H.cut, stateAt(m)); }, cutY: H.cut };   // testy (ui_51)
+    tool.test = { hwA: function (m) { return hwA(H.cut, stateAt(m)); }, cutY: H.cut, torso: torso, ghost: ghost, OPS: OPS };   // testy (ui_51)
     M.wall = tool;
     return tool;
   }

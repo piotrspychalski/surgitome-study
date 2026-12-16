@@ -1,10 +1,10 @@
-# Symbol QR (SVG <symbol id="qrSym">): bezpośredni link do strony (domena piotrspychalski.pl), styl jak dotychczas.
+# Symbol QR (SVG <symbol id="qrSym">): bezpośredni link do strony (houseofebm.com), styl jak dotychczas.
 # Użycie: python3 tools/make_qr.py [--wpisz]
 #   bez opcji — zapisuje qrsym.txt i sprawdza odczyt; --wpisz — dodatkowo podmienia symbol i viewBox w src/shell.html.
 # Sprawdzenie odczytu (OpenCV): obraz z cairosvg, a bez biblioteki cairo — zrzut z Google Chrome przez Playwright.
 # Zależności: qrcode, opencv-python-headless, numpy; oraz cairosvg albo playwright (+ Google Chrome).
 import os, re, sys, tempfile, qrcode, cv2, numpy as np
-URL = 'https://piotrspychalski.pl/surgitome/?ref=qr'
+URL = 'https://houseofebm.com/surgitome/?ref=qr'
 SHELL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'shell.html')
 qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q, border=4, box_size=1)
 qr.add_data(URL); qr.make(fit=True)

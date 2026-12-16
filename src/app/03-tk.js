@@ -1,4 +1,4 @@
-  /* ---------- TK — przekroje poprzeczne: wspólne narzędzie ANAT.CT (src/core/17-tk.js; opis: docs/TECHNICAL.md „TK — wspólne narzędzie przekrojów”) ----------
+  /* ---------- TK — przekroje poprzeczne: GCM (General CT Model, ogólny model TK) — wspólne narzędzie ANAT.CT (src/core/17-tk.js; opis: docs/TECHNICAL.md „GCM — ogólny model TK”) ----------
      Tu: przygotowanie zabiegu (próbki narządów modelu przeniesione do układu powłok, otwory stomii, narządy modelu zastępujące narządy tła), rysowanie siatki
      etykiet (gęstość w skali szarości, okno brzuszne; „Kolory” — barwy narządów modelu; szum jak w TK), podpisy, płaszczyzna przekroju w widoku 3D, przewijanie:
      suwak, przeciągnięcie myszą (lewy przycisk) lub palcem — w dół = niżej, ku stopom (jak w stacji radiologicznej), kółko myszy w dół = niżej,
@@ -12,7 +12,7 @@
   var ctPlaneG = new THREE.Group(); ctPlaneG.add(ctPlane, ctEdge); ctPlaneG.visible = false; scene.add(ctPlaneG);
   var ctCv = $('ctCv'), ctCtx = ctCv.getContext('2d'), ctOff = document.createElement('canvas'), ctOffG = ctOff.getContext('2d'), ctImg = null;
   // przeniesienie modelu zabiegu do układu powłok: model = ciało · s + d (jelito cienkie: ACCESS.sb.xf), pozostałe — ten sam układ
-  function ctXF() { var ac = A_.ACCESS && M.an.access && A_.ACCESS[M.an.access]; return ac && ac.xf ? ac.xf : { s: 1, d: [0, 0, 0] }; }
+  function ctXF() { return A_.GAM.xfOf(A_.ACCESS && M.an.access && A_.ACCESS[M.an.access]); }   // położenie modelu zabiegu w układzie GAM
   function ctBodyY(y) { return (y - ct.xf.d[1]) / ct.xf.s; }
   // opis zabiegu dla ANAT.CT: próbki osi narządów rurowych i litych (stan w kadrze TK), otwory stomii, narządy modelu zastępujące narządy tła
   function ctOpts() {

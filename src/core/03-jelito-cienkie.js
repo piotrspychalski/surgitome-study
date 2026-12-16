@@ -83,7 +83,8 @@
           labels: [L('Jelito kręte', 0.75, ALL), L('Odcinek dystalny', 0.08, POST)] }
       ],
       marks: marks,
-      routePost: route
+      routePost: route,
+      endText: { post: 'Jelito cienkie za zespoleniem — koniec modelu' }   // plakietka końca drogi endoskopu (wzór autora 11.12.2026: „<miejsce> — koniec modelu”)
     };
   }
 

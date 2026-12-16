@@ -271,6 +271,9 @@
       "camachomauries2013": { c: "Camacho-Mauries D, Rodriguez-Díaz JL, Salgado-Nesme N, González QH, Vergara-Fernández O. Randomized clinical trial of intestinal ostomy takedown comparing pursestring wound closure vs conventional closure to eliminate the risk of wound infection. Dis Colon Rectum. 2013;56(2):205-11.", pmid: "23303149", doi: "10.1097/DCR.0b013e31827888f6", y: 2013 },
       "bischoff2020": { c: "Bischoff SC, Austin P, Boeykens K, Chourdakis M, Cuerda C, Jonkers-Schuitema C, et al. ESPEN guideline on home enteral nutrition. Clin Nutr. 2020;39(1):5-22.", pmid: "31255350", doi: "10.1016/j.clnu.2019.04.022", y: 2020 },
       "chavrier2022": { c: "Chavrier D, Alves A, Menahem B. Is laparoscopy a reliable alternative to laparotomy in Hartmann's reversal? An updated meta-analysis. Tech Coloproctol. 2022;26(4):239-52.", pmid: "35133538", doi: "10.1007/s10151-021-02560-2", y: 2022 },
+      "glassow1976": { c: "Glassow F. Inguinal hernia repair. A comparison of the Shouldice and Cooper ligament repair of the posterior inguinal wall. Am J Surg. 1976;131(3):306-11.", pmid: "130805", doi: "10.1016/0002-9610(76)90122-7", y: 1976 },
+      "glassow1986": { c: "Glassow F. The Shouldice Hospital technique. Int Surg. 1986;71(3):148-53.", pmid: "3771116", y: 1986 },
+      "amato2012": { c: "Amato B, Moja L, Panico S, Persico G, Rispoli C, Rocco N, Moschetti I. Shouldice technique versus other open techniques for inguinal hernia repair. Cochrane Database Syst Rev. 2012;(4):CD001543.", pmid: "22513902", doi: "10.1002/14651858.CD001543.pub4", y: 2012 },
       "lichtenstein1989": { c: "Lichtenstein IL, Shulman AG, Amid PK, Montllor MM. The tension-free hernioplasty. Am J Surg. 1989;157(2):188-93.", pmid: "2916733", doi: "10.1016/0002-9610(89)90526-6", y: 1989 },
       "herniasurgegroup2018": { c: "HerniaSurge Group. International guidelines for groin hernia management. Hernia. 2018;22(1):1-165.", pmid: "29330835", doi: "10.1007/s10029-017-1668-x", y: 2018 },
       "bittner2011": { c: "Bittner R, Arregui ME, Bisgaard T, Dudai M, Ferzli GS, Fitzgibbons RJ, et al. Guidelines for laparoscopic (TAPP) and endoscopic (TEP) treatment of inguinal hernia [International Endohernia Society (IEHS)]. Surg Endosc. 2011;25(9):2773-843.", pmid: "21751060", doi: "10.1007/s00464-011-1799-6", y: 2011 },
@@ -422,6 +425,11 @@
       "lich": [
         ["lichtenstein1989", "original", "Naprawa bez napięcia: siatka polipropylenowa wzmacnia całą tylną ścianę kanału pachwinowego"],
         ["herniasurgegroup2018", "guideline", "HerniaSurge: naprawa z siatką u dorosłych z objawową przepukliną pachwinową; Lichtenstein — technika otwarta z wyboru"]],
+      "shou": [
+        ["glassow1976", "original", "Zakładka płatów powięzi poprzecznej nacięta od pierścienia głębokiego do guzka łonowego; porównanie z naprawą do więzadła Coopera"],
+        ["glassow1986", "technique", "Technika szpitala Shouldice: wycięcie dźwigacza jądra, cztery linie szwu ciągłego, znieczulenie miejscowe"],
+        ["amato2012", "outcomes", "Cochrane: Shouldice — mniej nawrotów niż inne naprawy bez siatki, więcej niż naprawy z siatką"],
+        ["herniasurgegroup2018", "guideline", "HerniaSurge: naprawa z siatką z wyboru; spośród napraw tkankowych — Shouldice"]],
       "tapp": [
         ["arregui1992", "original", "Wczesny opis laparoskopowej naprawy z siatką w przestrzeni przedotrzewnowej z dostępu przezbrzusznego (TAPP)"],
         ["herniasurgegroup2018", "guideline", "Siatka co najmniej 10 × 15 cm na otworze mięśniowo-łonowym, parietalizacja; mocowanie zwykle zbędne"],

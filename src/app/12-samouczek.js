@@ -8,7 +8,7 @@
   };
   // teksty: [tytuł, opis na komputerze, opis na telefonie (opcjonalnie)]
   var TOUR_STEPS = [
-    { d: [['#btnLang']], m: [['#fLang']], live: true,
+    { d: [['#btnLang', '#hoebm-pasek']], m: [['#fLang', '#hoebm-pasek']], live: true,
       pl: ['Język', 'Przełącznik PL / EN zmienia język interfejsu, opisów i etykiet. Wybór zostaje zapamiętany.',
         'Przycisk PL / EN zmienia język interfejsu, opisów i etykiet. Wybór zostaje zapamiętany.'],
       en: ['Language', 'The PL / EN switch changes the language of the interface, descriptions and labels. Your choice is remembered.',

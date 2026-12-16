@@ -37,10 +37,13 @@
   if (mobMQ.addEventListener) mobMQ.addEventListener('change', onMQ);
 
   /* ---------- render ---------- */
+  // GEM: passEndo — widok z endoskopu (latarka, mgła, bez kul na stykach); passOrbit — widok z zewnątrz i mini-mapa
+  function showCaps(o, v) { if (o.caps) for (var i = 0; i < o.caps.length; i++) o.caps[i].m.visible = v; }
   function passEndo() {
     hemi.intensity = keyL.intensity = rimL.intensity = 0; endoAmb.intensity = 0.28; headlight.intensity = 1.9;
     fog.near = 0.6; fog.far = 14;
-    M.objs.forEach(function (o) { o.outer.visible = !!o.def.organ && o.op > 0.5; o.inner.visible = false; o.grp.visible = o.op > 0.5; });
+    // kule na stykach odcinków (capJunctions) tylko w widoku z zewnątrz: w świetle jelita zasłaniały rozwidlenia i wejścia przez stomię
+    M.objs.forEach(function (o) { o.outer.visible = !!o.def.organ && o.op > 0.5; o.inner.visible = false; o.grp.visible = o.op > 0.5; showCaps(o, false); });
     if (endo.g) endo.g.visible = true;
     M.endoMarkG.visible = true; M.marks.forEach(function (mk) { if (mk.endoMesh) mk.endoMesh.visible = mk.op > 0.5; });
     M.markG.visible = false; M.routeG.visible = false; M.scope.visible = false; if (M.extPap) M.extPap.visible = false; M.toolG.visible = false; if (M.toolOv) M.toolOv.visible = false;
@@ -51,7 +54,7 @@
     fog.near = 1e4; fog.far = 1e5;
     if (endo.g) endo.g.visible = false;
     M.endoMarkG.visible = false;
-    M.objs.forEach(function (o) { var sh = o.faded && !inset ? Math.min(o.op, 0.13) : o.op; o.outer.visible = true; o.inner.visible = sh >= 0.999 && !o.def.solid && !o.def.organ; o.grp.visible = sh > 0.01; });
+    M.objs.forEach(function (o) { var sh = o.faded && !inset ? Math.min(o.op, 0.13) : o.op; o.outer.visible = true; o.inner.visible = sh >= 0.999 && !o.def.solid && !o.def.organ; o.grp.visible = sh > 0.01; showCaps(o, true); });
     M.markG.visible = !inset; M.routeG.visible = inset; M.scope.visible = inset; if (M.extPap) M.extPap.visible = true; M.toolG.visible = !inset; if (M.toolOv) M.toolOv.visible = !inset;
     if (inset && endo.route) endo.route.done.geometry.setDrawRange(0, endo.route.range);
   }
@@ -194,7 +197,7 @@
     labelsEl.style.display = show || showN ? '' : 'none';
     if (!show && !showN) return;
     var m = S.m, k = show ? 1 : 0, kAcc = k;
-    if (M.access && m < -1e-3) { k = 0; showN = false; } // slajd „Dostęp”: tylko etykiety powłok, cięć i trokarów
+    if (M.access && m < -1e-3 && m > -1.005) { k = 0; showN = false; } // slajd „Dostęp” (m ∈ [−1, 0)): tylko etykiety powłok, cięć i trokarów; m < −1 — kadry przed dostępem (sv.pre)
     projV.copy(M.box.getCenter(tmpV)).project(orbitCam); lblCx = view.x + (projV.x + 1) / 2 * view.w; // środek modelu na ekranie
     M.objs.forEach(function (o) {
       o.labels.forEach(function (x) {
@@ -231,7 +234,7 @@
       // w czasie przejścia między zabiegami (busy — wygaszenie) FR należy już do nowego zabiegu, a S.m jeszcze do starego: bez przesuwania osi czasu
       if (fr && fr.kind === 'orbit' && S.playing && !busy && fr.dur > 0 && S.m < fr.m1) {
         S.m = Math.min(fr.m1, S.m + (fr.m1 - fr.m0) * dt / fr.dur); applyM();
-        if (S.m >= fr.m1) updateDock();
+        if (S.m >= fr.m1) { updateDock(); nxtEnd(fr); }
       }
       if (tw) camStep(dt);
       else {
@@ -296,8 +299,9 @@
     studyLang(l); // SURGITOME-STUDY
     if (!M) return;
     renderTabs(); renderStrip(); updateStrip(); renderPanel(M.an); capHead(); updateDock(); updateMobile();
-    hudKey = null; if (endo.active && endo.set) { $('hudEnd').textContent = tr(endo.endText); if (!$('choice').hidden) showChoice(true); if (endo.set.branched && endo.choice !== null) $('btnOther').textContent = tr('Druga droga: ') + tr(endo.set.meta[1 - endo.choice].label); }
+    hudKey = null; if (endo.active && endo.set) { $('hudEnd').textContent = tr(endo.endText); if (!$('choice').hidden) showChoice(true); otherBtn(); }
     if (ct.on) { $('ctSweep').textContent = tr(ct.sweep ? 'Pauza' : 'Przejazd'); drawCT(); }
     if (SPLIT.on) { splitHeaders(); setSync(SPLIT.sync); }
   }
   $('btnLang').onclick = function () { setLang(LANG === 'pl' ? 'en' : 'pl'); };
+  document.addEventListener('pasek:jezyk', function (e) { e.preventDefault(); setLang(e.detail); });   // PL/EN we wspólnym pasku House of EBM

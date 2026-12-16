@@ -52,14 +52,30 @@
     if (!keep) renderPanel(an);
   }
 
+  // GEM — trasy endoskopu (routePost → routeFromSteps → buildRoutes):
+  // trasa kończy się bez wskazanego punktu na wolnym końcu rury (bez styku z inną rurą, nie otwarty): jelito biegnie dalej poza model
+  // („dalej w dół”, np. kanał wspólny, pętla odprowadzająca) — kamera staje przed końcem, a w widoku endoskopu światło przechodzi w ciemność
+  var CONT_STOP = 1.6;
+  function contEnd(o) { return !(o.caps || []).some(function (c) { return c.e === 1; }) && !(o.def.open || [])[1]; }
+  // ślepe końce to zwykle stożki (promień maleje prawie do zera): kamera nie wjeżdża tam, gdzie światło ma mniej niż 70% zwykłej szerokości
+  function medR(s) { var rs = []; for (var k = 0; k <= 40; k++) rs.push(s.r(k / 40)); rs.sort(function (a, b) { return a - b; }); return rs[20]; }
+  function backFromTaper(s, t0, t1) {
+    var med = medR(s), lim = 0.7 * med, dt = 0.05 / s.len, maxBack = 3 / s.len, t = t1, dir = t1 > t0 ? -1 : 1, e = t1 > 0.5 ? 1 : 0;
+    if (s.r(t1) >= lim || Math.abs(e - t1) * s.len > 1.5 || s.r(e) > 0.3 * med) return t1;   // tylko tuż przed końcem zwężonym w stożek
+    while (Math.abs(t - t1) < maxBack && (t - t0) * (t1 - t0) > 0 && s.r(t) < lim) t += dir * dt;
+    return t;
+  }
   function routeFromSteps(steps, f, nPrefix) {
-    var pts = [], stepOf = [], nPre = 0;
+    var pts = [], stepOf = [], nPre = 0, cont = null;
     steps.forEach(function (st, si) {
       if (si === nPrefix) nPre = pts.length;
       if (st.pt) { pts.push(new V3().fromArray(st.pt)); stepOf.push(si); return; }
       var o = M.byId[st.obj], s = stateAt(o, o.def.morph ? f : 0);
       function res(v, d) { if (v === undefined) return d; if (typeof v === 'number') return v; if (v === 'papilla') return M.pp ? A.nearestT(s.curve, M.pp.axis, 1000) : 1; return A.nearestT(s.curve, v); }
-      var t0 = res(st.from, 0), t1 = res(st.to, 1), n = Math.max(2, Math.ceil(s.len * Math.abs(t1 - t0) / 0.35));
+      var t0 = res(st.from, 0), t1 = res(st.to, 1);
+      if (si === steps.length - 1 && st.to === undefined && contEnd(o) && (1 - t0) * s.len > CONT_STOP + 1) { cont = st.obj; t1 = 1 - CONT_STOP / s.len; }
+      else if (si === steps.length - 1) t1 = backFromTaper(s, t0, t1);
+      var n = Math.max(2, Math.ceil(s.len * Math.abs(t1 - t0) / 0.35));
       for (var i = 0; i <= n; i++) { var p = s.curve.getPointAt(clamp01(t0 + (t1 - t0) * i / n)); if (!pts.length || pts[pts.length - 1].distanceTo(p) > 0.12) { pts.push(p); stepOf.push(si); } }
     });
     if (nPrefix >= steps.length) nPre = pts.length;
@@ -75,7 +91,7 @@
     var all = new THREE.Mesh(geo, track(new THREE.MeshBasicMaterial({ color: '#ff5a4f', transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
     var done = new THREE.Mesh(geo, track(new THREE.MeshBasicMaterial({ color: '#ff2d2d', depthTest: false, depthWrite: false, transparent: true })));
     all.renderOrder = 10; done.renderOrder = 11;
-    return { steps: steps, curve: curve, total: total, stepOf: stepOf, n: pts.length, ups: ups, NF: NF, geo: geo, all: all, done: done, TS: TS, per: RS * 6, range: 0, prefixS: prefixS };
+    return { steps: steps, curve: curve, total: total, stepOf: stepOf, n: pts.length, ups: ups, NF: NF, geo: geo, all: all, done: done, TS: TS, per: RS * 6, range: 0, prefixS: prefixS, cont: cont };
   }
   function buildRoutes(which) {
     if (M.routes[which]) return M.routes[which];
@@ -93,6 +109,8 @@
       var sv = Pr.variants[vi || 0], SF = sv.singleFrames.slice();
       // dostęp operacyjny także w zabiegach z własnymi kadrami (np. adrenalektomia): slajd „Dostęp” na osi m −1 → −0,02
       if (sv.access) SF.unshift({ k: 'access', kind: 'orbit', m0: -1, m1: -0.02, dur: A.ACCESS[sv.access].dur || 11, cam: 'custom', camP: A.ACCESS[sv.access].cam || { t: [0, -4.4, 0.8], az: 0, el: 12, k: 1.08 }, short: 'Dostęp', title: 'Dostęp operacyjny', cap: accPrompt(A.ACCESS[sv.access]) });
+      // kadry przed dostępem (sv.pre, oś m < −1; np. anatomia przepukliny pachwinowej z oknem „Typ przepukliny?”)
+      if (sv.pre) SF = sv.pre.concat(SF);
       return SF.map(function (f, i) { return Object.assign({ vi: vi || 0, num: String(i + 1) }, f); });
     }
     if (Pr.variants[0].single) return [{ k: 'normal', vi: 0, kind: 'orbit', m0: 0, m1: 0, cam: 'front', num: '1', short: 'Guz i zakres', title: 'Wybór zakresu resekcji', cap: '' }];
@@ -106,8 +124,8 @@
       cap: 'Stapler liniowy (typu Endo GIA) zaciska tkankę, zakłada po obu stronach linii cięcia rzędy zszywek (Endo GIA: po 3) i przecina tkankę nożem między nimi.' });
     // an.extract (zespolenia EEA): wydobycie, przecięcie koagulacją, szew kapciuchowy i kowadełko — dłuższy kadr z opisami etapów, kamera z przodu i z dołu
     var ex = an.extract;
-    F.push(Object.assign({ k: 'remove', vi: v, kind: 'orbit', m0: 2, m1: 3, dur: ex ? 12 : 3.6, cam: cut, short: fx.remove[2], title: fx.remove[0], cap: fx.remove[1] },
-      ex ? { caps: ex.caps, cam: 'custom', camP: { t: [0.6, -12.6, 4.9], az: 38, el: 18, k: 0.68, tp: [0.0, -11.8, 5.4], kp: 1.0 } } : {}));
+    F.push(Object.assign({ k: 'remove', vi: v, kind: 'orbit', m0: 2, m1: 3, dur: ex ? ex.dur || 12 : 3.6, cam: cut, short: fx.remove[2], title: fx.remove[0], cap: fx.remove[1] },
+      ex ? { caps: ex.caps, cam: 'custom', camP: ex.cam || { t: [0.6, -12.6, 4.9], az: 38, el: 18, k: 0.68, tp: [0.0, -11.8, 5.4], kp: 1.0 } } : {}));   // ex.cam, ex.dur — własne ujęcie i czas (zbiornik J, otwór po kolostomii)
     if (an.mEnd > 3) {
       var nT = (an.anastTools || []).length, caps = [[3, ex ? ex.back : fx.recon[1]]];
       if (nT) caps.push([4, an.anastText || fx.recon[1]]);

@@ -47,6 +47,8 @@ const CM=1.64;   // 1 jednostka modelu ≈ 1,64 cm
         if(ph.part==='abd') (ph.ports||[]).forEach((p,i)=>ok(Math.abs(p.at[0])<A.BODY.W(p.at[1])*0.92&&p.at[1]<A.BODY.LM.xiph[1]&&p.at[1]>-10,v.id+'/'+k+': port brzuszny '+i+' poza nadbrzuszem'));
         if(ph.part==='thx'){ pp.forEach((q,i)=>ok(q[0]<-45&&q[0]>-165&&q[1]>7&&q[1]<20,v.id+'/'+k+': port piersiowy '+i+' poza prawą ścianą klatki ('+q.map(x=>x.toFixed(1))+')'));
           ok(ph.pose&&ph.pose.thx&&/lewym boku/.test(ph.pose.title),v.id+'/'+k+': etap piersiowy bez schematu ułożenia na lewym boku'); }
+        // uwaga 16.12.2026 („Wyraźniej pozycje”): etap brzuszny i szyjny — schemat na plecach; laparoskopia/robot w brzuchu z głową wyżej
+        if(ph.part!=='thx') ok(ph.pose&&ph.pose.sup&&/na plecach/.test(ph.pose.title)&&(ph.part!=='abd'||k==='hyb'||!!ph.pose.tilt===(k!=='open'))&&!!ph.pose.neck===(ph.part==='neck'),v.id+'/'+k+'/'+ph.part+': brak schematu ułożenia na plecach (albo zły przechył / pole)');
         pp.forEach((a,i)=>pp.forEach((b,j)=>{ if(j>i){ const d=T.at(a[0],a[1],0,0).distanceTo(T.at(b[0],b[1],0,0))*CM; ok(d>4,v.id+'/'+k+'/'+ph.part+': porty '+i+' i '+j+' bliżej niż 4 cm ('+d.toFixed(1)+')'); } }));
         if(ph.line){ const [a,b]=ph.line; (ph.ports||[]).filter(p=>!p.assist).forEach((p,i)=>{ const q=ph.part==='abd'?[T.fx(p.at[0],p.at[1]),p.at[1]]:p.at, d=Math.abs((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1]); ok(d<0.6,v.id+'/'+k+': port robota '+i+' poza linią portów'); }); }
         if(ph.part==='thx'&&ph.cuts){ const c=ph.cuts[0].pts, tip=T.LM.scapTip, near=dense(c).filter(q=>Math.abs(q[0]-tip[0])<2);
@@ -76,10 +78,10 @@ const CM=1.64;   // 1 jednostka modelu ≈ 1,64 cm
   w.__sgTest.open(an,0,0); await sleep(40); $('acc').querySelector('.accopt[data-acc="open"]').click(); await sleep(40); S.playing=false;
   let Tl=w.__sgTest.model().access; ok(Tl&&Tl.torso&&Tl.sets.open,'Ivor Lewis: brak narzędzia slajdu');
   w.__sgTest.at(-0.6); await sleep(20);
-  ok(Tl.ph===0&&/etap brzuszny/.test($('capTitle').textContent)&&$('pose').hidden,'Ivor Lewis: etap brzuszny (podpis / schemat): '+$('capTitle').textContent);
+  ok(Tl.ph===0&&/etap brzuszny/.test($('capTitle').textContent)&&!$('pose').hidden&&/na plecach/.test($('pose').textContent)&&!$('pose').querySelector('.pz-chg')&&/Brzuch/.test($('pose').querySelector('.pz-c.on').textContent),'Ivor Lewis: etap brzuszny (podpis / schemat na plecach): '+$('capTitle').textContent);
   ok(Tl.sets.open.phases[0].cuts[0].mesh.visible&&!Tl.sets.open.phases[1].cuts[0].mesh.visible,'Ivor Lewis: cięcie piersiowe widoczne w etapie brzusznym');
   w.__sgTest.at(-0.1); await sleep(20);
-  ok(Tl.ph===1&&/etap piersiowy/.test($('capTitle').textContent)&&!$('pose').hidden&&/lewym boku/.test($('pose').textContent),'Ivor Lewis: etap piersiowy (podpis / schemat ułożenia)');
+  ok(Tl.ph===1&&/etap piersiowy/.test($('capTitle').textContent)&&!$('pose').hidden&&/lewym boku/.test($('pose').textContent)&&/z pleców na lewy bok/.test(($('pose').querySelector('.pz-chg')||{}).textContent)&&/Klatka piersiowa/.test($('pose').querySelector('.pz-c.on').textContent),'Ivor Lewis: etap piersiowy (podpis / schemat ułożenia / „Zmiana ułożenia”)');
   ok(Tl.sets.open.phases[0].cuts[0].mesh.visible&&!Tl.sets.open.phases[0].cuts[0].wm.visible&&Tl.sets.open.phases[1].cuts[0].wm.visible,'Ivor Lewis: na końcu laparotomia nie zszyta albo torakotomia nie otwarta');
   ok(Tl.sets.open.phases[1].ics.g.visible,'Ivor Lewis: brak przestrzeni międzyżebrowej');
   // McKeown, MIE: 3 etapy, porty torakoskopii po kolei, na końcu szyja
@@ -90,15 +92,15 @@ const CM=1.64;   // 1 jednostka modelu ≈ 1,64 cm
   // po zmianie ułożenia trokary piersiowe usunięte (zostaje miejsce wkłucia); brzuch i szyja jednocześnie — trokary brzuszne zostają
   ok(th>=4&&Tl.ph===2&&Tl.sets.lap.phases[2].cuts[0].wm.visible&&Tl.sets.lap.phases[0].ports.every(p=>!p.g.visible&&p.ent.visible)&&Tl.sets.lap.phases[1].ports.every(p=>p.g.visible),'McKeown MIE: przebieg etapów ('+th+', '+Tl.ph+')');
   ok(/etap szyjny \(3\/3\)/.test($('capTitle').textContent),'McKeown: podpis etapu szyjnego: '+$('capTitle').textContent);
-  ok($('pose').hidden,'McKeown: schemat ułożenia poza etapem piersiowym');
+  ok(!$('pose').hidden&&/etap szyjny/.test($('pose').textContent)&&/na plecach/.test($('pose').textContent)&&!$('pose').querySelector('.pz-chg')&&/Brzuch \+ Szyja/.test($('pose').querySelector('.pz-c.on').textContent),'McKeown: schemat ułożenia w etapie szyjnym (na plecach, bez ponownej zmiany)');
   key(w,'Escape'); await sleep(20);
   // Ivor Lewis MIE: w etapie piersiowym trokary brzuszne usunięte i bez odmy
   w.__sgTest.open(an,0,0); await sleep(40); $('acc').querySelector('.accopt[data-acc="lap"]').click(); await sleep(40); S.playing=false; Tl=w.__sgTest.model().access;
-  w.__sgTest.at(-0.6); await sleep(20); const zA=Tl.grp.children[0].geometry.attributes.position.array.slice();
+  w.__sgTest.at(-0.6); await sleep(20); const zA=Tl.skin.geometry.attributes.position.array.slice();   // skóra tułowia GAM (gamTrunk)
   ok(Tl.sets.lap.phases[0].ports.every(p=>p.g.visible),'Ivor Lewis MIE: trokary brzuszne niewidoczne w etapie brzusznym');
   w.__sgTest.at(-0.05); await sleep(20);
   ok(Tl.sets.lap.phases[0].ports.every(p=>!p.g.visible&&p.ent.visible)&&Tl.sets.lap.phases[1].ext.g.visible,'Ivor Lewis MIE: trokary brzuszne w etapie piersiowym albo brak poszerzenia otworu w IV przestrzeni');
-  const zB=Tl.grp.children[0].geometry.attributes.position.array; let dz=0; for(let i=2;i<zB.length;i+=3) dz=Math.max(dz,zA[i]-zB[i]);
+  const zB=Tl.skin.geometry.attributes.position.array; let dz=0; for(let i=2;i<zB.length;i+=3) dz=Math.max(dz,zA[i]-zB[i]);
   ok(dz>0.5,'Ivor Lewis MIE: odma nie schodzi po zmianie ułożenia ('+dz.toFixed(2)+')');
   // klawisz 2 = hybrydowy; „Zmień dostęp”
   $('accChange').click(); await sleep(20); ok(!$('acc').hidden,'„Zmień dostęp” nie otwiera okna'); key(w,'2'); await sleep(40); S.playing=false; w.__sgTest.at(-0.5);

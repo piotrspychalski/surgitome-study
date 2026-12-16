@@ -56,7 +56,14 @@ async function at(w,an,vi,fi,m){ const S=w.__sgTest.state(); w.__sgTest.open(an,
   // etykiety kluczowe
   async function frameBy(id,vi,k,q){ const an=A.PROCS.findIndex(p=>p.id===id); if(typeof vi==='string') vi=A.PROCS[an].variants.findIndex(v=>v.id===vi); w.__sgTest.open(an,vi,0); const F=w.__sgTest.frames(), fi=F.findIndex(f=>f.k===k); const m=F[fi].m0+((F[fi].m1==null?F[fi].m0:F[fi].m1)-F[fi].m0)*(q==null?1:q); await at(w,an,vi,fi,m); return lblOn(w).map(e=>{ const b=e.querySelector('b'), sm=e.querySelector('small'); return (b?b.textContent:'')+(sm?' / '+sm.textContent:''); }).join(' | '); }
   let t=await frameBy('bcs',0,'clip',0.8); ok(/Klipsy tytanowe/.test(t),'WLE: brak klipsów w lożu');
-  t=await frameBy('bcs',0,'clip',0.5); ok(/Długa nić/.test(t)&&/Krótka nić/.test(t),'WLE: brak nici orientacyjnych');
+  t=await frameBy('bcs',0,'clip',0.5); ok(/1 nić/.test(t)&&/2 nici/.test(t)&&/3 nici/.test(t),'WLE: brak nici 1 / 2 / 3');
+  // mammografia preparatu (uwaga autora 2026-12-11): osobny kadr po „Orientacji i klipsach” w każdym wariancie leczenia oszczędzającego
+  for(let vi=0;vi<3;vi++){ const an=A.PROCS.findIndex(p=>p.id==='bcs'); w.__sgTest.open(an,vi,0); const ks=w.__sgTest.frames().map(f=>f.k).join(); ok(ks==='acc,loc,exc,clip,mmg,close,post','BCS '+vi+': kadry '+ks);
+    t=await frameBy('bcs',vi,'mmg',0.3); ok(/Mammograf śródoperacyjny/.test(t)&&/Preparat/.test(t),'BCS '+vi+': brak mammografu / preparatu: '+t);
+    t=await frameBy('bcs',vi,'mmg',1); ok(/Znacznik w guzie/.test(t)&&/Guz/.test(t)&&(vi>0||/Drut z haczykiem/.test(t)),'BCS '+vi+': brak obrazu RTG preparatu: '+t); }
+  // węzeł wartowniczy i TAD: znaczniki podane w skórę nad guzem, nie wokół otoczki
+  t=await frameBy('axilla','slnb','acc',0.15); ok(/Wstrzyknięcie nad guzem/.test(t),'SLNB: brak podania nad guzem');
+  { const an=A.PROCS.findIndex(p=>p.id==='axilla'); w.__sgTest.open(an,0,0); const c=JSON.stringify(w.__sgTest.frames()[0]); ok(/nad guzem/.test(c)&&!/podotoczkowo/.test(c),'SLNB: opis podania nie nad guzem'); }
   t=await frameBy('bcs',1,'close',0.8); ok(/Szew okrężny/.test(t),'round block: brak szwu okrężnego');
   t=await frameBy('bcs',2,'acc',0.7); ok(/Szypuła górno-przyśrodkowa/.test(t),'Wise: brak szypuły');
   t=await frameBy('mast',2,'nac',0.8); ok(/Margines zabrodawkowy/.test(t),'NSM: brak marginesu zabrodawkowego');

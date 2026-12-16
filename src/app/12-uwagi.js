@@ -31,6 +31,8 @@
     var msg = $('fbMsg').value.trim(), mail = $('fbMail').value.trim(), c = fbContext();
     if (!msg) { fbStatus(tr('Wpisz treść uwagi.'), 'err'); $('fbMsg').focus(); return; }
     if ($('fbHoney').value) { fbStatus(tr('Dziękuję — uwaga wysłana.'), 'ok'); return; } // pułapka na boty
+    // w polu e-mail coś, co nie jest adresem (np. hasło autora): dopisz na końcu uwagi i nie wysyłaj jako adresu — Web3Forms uznałby wysyłkę za spam i nie przesłał jej dalej
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { msg += ' ' + mail; mail = ''; }
     var data = { access_key: FB_KEY, subject: 'SURGITOME-STUDY — uwaga: ' + c.wherePl, from_name: 'SURGITOME-STUDY', botcheck: false,
       'Uwaga': msg, 'Zabieg / wariant / kadr': c.wherePl, 'Identyfikatory': c.ids, 'Język': c.lang, 'Urządzenie': c.device, 'Adres strony': c.url, 'Wersja STUDY': c.ver, 'Czas (UTC)': c.time };
     if (mail) { data.email = mail; data.replyto = mail; }

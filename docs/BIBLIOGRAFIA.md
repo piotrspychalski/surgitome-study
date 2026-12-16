@@ -301,6 +301,8 @@ Różnice między źródłami, a także między źródłami a modelem, wynikają
 
 ### Dywersja żółciowo-trzustkowa — rodzaj operacji (`ds`)
 
+*Warianty `bpdds`, `sadis` (dawna karta `ds`):*
+
 99. Marceau P, Biron S, Bourque RA, Potvin M, Hould FS, Simard S. Biliopancreatic Diversion with a New Type of Gastrectomy. Obes Surg. 1993;3(1):29-35. [PubMed 10757900](https://pubmed.ncbi.nlm.nih.gov/10757900/) · [doi:10.1381/096089293765559728](https://doi.org/10.1381/096089293765559728)  
    *opis oryginalny* — Gastrektomia „parietalna” (rękaw) z odźwiernikiem i zespoleniem dwunastniczo-krętniczym — prekursor DS.
 100. Parrott J, Frank L, Rabena R, Craggs-Dino L, Isom KA, Greiman L. American Society for Metabolic and Bariatric Surgery Integrated Health Nutritional Guidelines for the Surgical Weight Loss Patient 2016 Update: Micronutrients. Surg Obes Relat Dis. 2017;13(5):727-41. [PubMed 28392254](https://pubmed.ncbi.nlm.nih.gov/28392254/) · [doi:10.1016/j.soard.2016.12.018](https://doi.org/10.1016/j.soard.2016.12.018)  
@@ -1229,14 +1231,16 @@ Różnice między źródłami, a także między źródłami a modelem, wynikają
 
 ## Herniologia
 
-### Plastyka przepukliny pachwinowej sposobem Lichtensteina (`lich`)
+### Przepuklina pachwinowa — Lichtenstein, TAPP, TEP (`lich`)
+
+*Tylko wariant `lich`:*
 
 437. Lichtenstein IL, Shulman AG, Amid PK, Montllor MM. The tension-free hernioplasty. Am J Surg. 1989;157(2):188-93. [PubMed 2916733](https://pubmed.ncbi.nlm.nih.gov/2916733/) · [doi:10.1016/0002-9610(89)90526-6](https://doi.org/10.1016/0002-9610(89)90526-6)  
    *opis oryginalny* — Naprawa bez napięcia: siatka polipropylenowa wzmacnia całą tylną ścianę kanału pachwinowego
 438. HerniaSurge Group. International guidelines for groin hernia management. Hernia. 2018;22(1):1-165. [PubMed 29330835](https://pubmed.ncbi.nlm.nih.gov/29330835/) · [doi:10.1007/s10029-017-1668-x](https://doi.org/10.1007/s10029-017-1668-x)  
    *wytyczne / konsensus* — HerniaSurge: naprawa z siatką u dorosłych z objawową przepukliną pachwinową; Lichtenstein — technika otwarta z wyboru
 
-### Przezbrzuszna przedotrzewnowa plastyka przepukliny pachwinowej (TAPP) (`tapp`)
+*Tylko wariant `tapp`:*
 
 439. Arregui ME, Davis CJ, Yucel O, Nagan RF. Laparoscopic mesh repair of inguinal hernia using a preperitoneal approach: a preliminary report. Surg Laparosc Endosc. 1992;2(1):53-8. [PubMed 1341501](https://pubmed.ncbi.nlm.nih.gov/1341501/)  
    *opis oryginalny* — Wczesny opis laparoskopowej naprawy z siatką w przestrzeni przedotrzewnowej z dostępu przezbrzusznego (TAPP)
@@ -1249,7 +1253,7 @@ Różnice między źródłami, a także między źródłami a modelem, wynikają
 443. Daes J, Felix E. Critical View of the Myopectineal Orifice. Ann Surg. 2017;266(1):e1-e2. [PubMed 27984213](https://pubmed.ncbi.nlm.nih.gov/27984213/) · [doi:10.1097/SLA.0000000000002104](https://doi.org/10.1097/SLA.0000000000002104)  
    *technika* — Krytyczny widok otworu mięśniowo-łonowego przed założeniem siatki
 
-### Całkowicie pozaotrzewnowa plastyka przepukliny pachwinowej (TEP) (`tep`)
+*Tylko wariant `tep`:*
 
 444. McKernan JB, Laws HL. Laparoscopic repair of inguinal hernias using a totally extraperitoneal prosthetic approach. Surg Endosc. 1993;7(1):26-8. [PubMed 8424228](https://pubmed.ncbi.nlm.nih.gov/8424228/) · [doi:10.1007/BF00591232](https://doi.org/10.1007/BF00591232)  
    *opis oryginalny* — Pierwszy opis TEP: siatka w przestrzeni przedotrzewnowej bez otwierania otrzewnej
@@ -1267,7 +1271,9 @@ Różnice między źródłami, a także między źródłami a modelem, wynikają
 449. Kaufmann R, Halm JA, Eker HH, Klitsie PJ, Nieuwenhuizen J, van Geldere D, et al. Mesh versus suture repair of umbilical hernia in adults: a randomised, double-blind, controlled, multicentre trial. Lancet. 2018;391(10123):860-9. [PubMed 29459021](https://pubmed.ncbi.nlm.nih.gov/29459021/) · [doi:10.1016/S0140-6736(18)30298-8](https://doi.org/10.1016/S0140-6736(18)30298-8)  
    *wyniki badań* — Badanie randomizowane (ubytek 1–4 cm): siatka przedotrzewnowa — mniej nawrotów niż szew pierwotny
 
-### Rekonstrukcja powłok z uwolnieniem mięśnia poprzecznego (TAR) (`tar`)
+### Rozdzielenie komponentów — przednie (Ramirez) i tylne (TAR) (`tar`)
+
+*Tylko wariant `tar`:*
 
 450. Novitsky YW, Elliott HL, Orenstein SB, Rosen MJ. Transversus abdominis muscle release: a novel approach to posterior component separation during complex abdominal wall reconstruction. Am J Surg. 2012;204(5):709-16. [PubMed 22607741](https://pubmed.ncbi.nlm.nih.gov/22607741/) · [doi:10.1016/j.amjsurg.2012.02.008](https://doi.org/10.1016/j.amjsurg.2012.02.008)  
    *opis oryginalny* — TAR: pochewka tylna nacięta 0,5–1 cm przyśrodkowo od kresy półksiężycowatej, przecięcie mięśnia poprzecznego, siatka sublay, linia biała nad siatką
@@ -1280,7 +1286,7 @@ Różnice między źródłami, a także między źródłami a modelem, wynikają
 454. Love MW, Warren JA, Davis S, Ewing JA, Hall AM, Cobb WS, et al. Computed tomography imaging in ventral hernia repair: can we predict the need for myofascial release? Hernia. 2021;25(2):471-7. [PubMed 32277369](https://pubmed.ncbi.nlm.nih.gov/32277369/) · [doi:10.1007/s10029-020-02181-y](https://doi.org/10.1007/s10029-020-02181-y)  
    *wyniki badań* — RDR w TK: < 1 — w 79% potrzebne dodatkowe uwolnienie mięśniowo-powięziowe; > 2 — w 90% zamknięcie bez niego
 
-### Przednie rozdzielenie komponentów (Ramirez) (`acs`)
+*Warianty `acs-orig`, `acs-mesh` (dawna karta `acs`):*
 
 455. Ramirez OM, Ruas E, Dellon AL. "Components separation" method for closure of abdominal-wall defects: an anatomic and clinical study. Plast Reconstr Surg. 1990;86(3):519-26. [PubMed 2143588](https://pubmed.ncbi.nlm.nih.gov/2143588/) · [doi:10.1097/00006534-199009000-00023](https://doi.org/10.1097/00006534-199009000-00023)  
    *opis oryginalny* — Rozdzielenie komponentów: oddzielenie mięśnia skośnego zewnętrznego od wewnętrznego, przesunięcie płata ok. 10 cm na wysokości talii

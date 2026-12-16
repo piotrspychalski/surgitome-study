@@ -1,10 +1,11 @@
 // SURGITOME — (c) 2026 Piotr Spychalski, MD, PhD, Medical University of Gdańsk · piotr.spychalski@gumed.edu.pl · ORCID 0000-0001-7111-4660 · MIT License
-// TK — wspólne narzędzie przekrojów (src/core/17-tk.js, ANAT.CT; rysowanie src/app/03-tk.js; docs/TECHNICAL.md „TK — wspólne narzędzie przekrojów”).
+// GCM (General CT Model, ogólny model TK) — wspólne narzędzie przekrojów (src/core/17-tk.js, ANAT.CT; rysowanie src/app/03-tk.js; docs/TECHNICAL.md „GCM — ogólny model TK”).
 // Dla każdego zabiegu z kadrem TK (także przepukliny: M.ctCustom — ściana z modelu powłok, 12-przepukliny.js) na poziomach co 2,5 j. od góry do dołu zakresu:
 //  · narządy modelu i narządy tła leżą w jamie ciała — wewnątrz mięśni ściany (poza stomią i drenem/rurką, które przechodzą przez powłoki),
 //  · krążki narządów modelu wypełnione jego kodem (pokrycie ≥ 98% na poziomie, ≥ 99,5% w zabiegu) — tło nie wchodzi w narządy modelu,
 //  · ściana ciągła: warstwa mięśni wokół całego obwodu, skóra na zewnątrz,
 //  · zakres przewijania kończy się na kroczu (nie schodzi pod ciało),
+//  · dno żołądka pod przeponą: nad najwyższym punktem obiektów żołądka modelu (P.dome.objs — bez przewodu w klatce po esofagektomii) nie ma płuca,
 //  · przepukliny: przekrój ze wspólnego narzędzia, na poziomie środka ubytku worek z pętlami jelita (kontrast), powięź, uwypuklenie skóry.
 // Do tego przewijanie przeciągnięciem: myszą (pointer) i palcem (touch) — ruch w dół obniża poziom, w górę podnosi.
 const {JSDOM}=require('jsdom'); const fs=require('fs'), path=require('path');
@@ -23,7 +24,7 @@ function boot(pre){ const dom=new JSDOM(html,{runScripts:'outside-only',pretendT
 (async()=>{
   const w=boot(); await sleep(300); const A=w.ANAT, X=w.__sgTest, CT=A.CT, K=CT.K, LEG=CT.LEG;
   const isBg=new Uint8Array(256); LEG.forEach((L,c)=>{ if(L.kind==='bg') isBg[c]=1; });
-  let nProc=0, nHw=0, nSl=0, tMax=0; const cov=[];
+  let nProc=0, nHw=0, nSl=0, tMax=0, nDome=0; const cov=[];
   A.PROCS.forEach((P,pi)=>{ if(P.split) return; P.variants.forEach((V,vi)=>{
     const id=P.id+'/'+V.id; let FR;
     try{ X.open(pi,vi,0); FR=X.frames(); }catch(e){ fails.push(id+': otwarcie '+e.message); return; }
@@ -58,6 +59,10 @@ function boot(pre){ const dom=new JSDOM(html,{runScripts:'outside-only',pretendT
       let gaps=0; for(let k=0;k<CT.NA;k+=4){ if(Tr.r1[k]-Tr.r2[k]<0.2||Tr.r0[k]-Tr.r1[k]<0.15) gaps++; }
       ok(gaps===0,id+' y '+y.toFixed(1)+': ściana przerwana na '+gaps+' promieniach');
     }
+    // 4) dno żołądka pod kopułą przepony: 0,2 j. nad najwyższym punktem żołądka i w promieniu 0,3 j. — bez płuca
+    (Pp.dome&&Pp.dome.objs||[]).forEach(g=>{ nDome++; const t=g.top, sl=CT.slice(Pp,t[1]+0.2); let nl=0;
+      for(let dz=-0.3;dz<=0.3;dz+=sl.cell) for(let dx=-0.3;dx<=0.3;dx+=sl.cell){ if(Math.hypot(dx,dz)>0.3) continue; const i=Math.floor((t[0]+dx-sl.x0)/sl.cell), j=Math.floor((sl.z1-t[2]-dz)/sl.cell); if(i>=0&&j>=0&&i<sl.w&&j<sl.h&&sl.lab[j*sl.w+i]===K.lung) nl++; }
+      ok(nl===0,id+': płuco nad dnem żołądka ('+g.id+' y '+t[1].toFixed(2)+', '+nl+' komórek) — kopuła przepony pod żołądkiem'); });
     if(cAll) { cov.push(cIn/cAll); ok(cIn/cAll>=0.995,id+': pokrycie narządów modelu w zabiegu '+(cIn/cAll).toFixed(4)); }
   }); });
   ok(nProc>=50,'za mało zabiegów z TK: '+nProc);
@@ -78,6 +83,7 @@ function boot(pre){ const dom=new JSDOM(html,{runScripts:'outside-only',pretendT
 
   cov.sort((a,b)=>a-b);
   ok(nHw>=3,'za mało przepuklin z TK: '+nHw);
-  console.log('zabiegów z TK:',nProc,'+ przepukliny:',nHw,'| przekrojów:',nSl,'| najdłuższy przekrój:',tMax,'ms | najmniejsze pokrycie narządów modelu:',cov.length?cov[0].toFixed(4):'-','| błędy JS:',errs.length?errs.slice(0,3):'brak');
+  ok(nDome>=15,'za mało zabiegów z dnem żołądka pod kopułą przepony: '+nDome);
+  console.log('zabiegów z TK:',nProc,'+ przepukliny:',nHw,'| przekrojów:',nSl,'| dno żołądka pod kopułą:',nDome,'| najdłuższy przekrój:',tMax,'ms | najmniejsze pokrycie narządów modelu:',cov.length?cov[0].toFixed(4):'-','| błędy JS:',errs.length?errs.slice(0,3):'brak');
   console.log('errors',JSON.stringify(fails.concat(errs).slice(0,40))); process.exit(0);
 })().catch(e=>{ console.log('errors',JSON.stringify(fails.concat(errs,[String(e&&e.stack||e)]))); process.exit(1); });

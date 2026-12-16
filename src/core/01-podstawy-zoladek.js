@@ -3,7 +3,7 @@
  * Author: Piotr Spychalski, MD, PhD — colorectal surgeon and clinical researcher,
  *         Department of Oncological, Transplant and General Surgery,
  *         Medical University of Gdańsk (Gdański Uniwersytet Medyczny), Gdańsk, Poland
- * Contact: piotr.spychalski@gumed.edu.pl · ORCID 0000-0001-7111-4660 · https://piotrspychalski.pl/surgitome/
+ * Contact: piotr.spychalski@gumed.edu.pl · ORCID 0000-0001-7111-4660 · https://houseofebm.com/surgitome/
  * Copyright (c) 2026 Piotr Spychalski. Code: MIT License (LICENSE). 3D models, illustrations and texts: CC BY 4.0 (LICENSE-CONTENT).
  * Concept, medical content and design: Piotr Spychalski. Module: anatomical data — procedures, resections, anastomoses, endoscopic routes.
  */
@@ -37,15 +37,15 @@
   function buildTube(curve, rFn, T, R, caps) {
     var frames = curve.computeFrenetFrames(T, false), rings = [], i, k;
     var capS = caps === true || (caps && caps[0]), capE = caps === true || (caps && caps[1]);
-    var KC = 8;
+    var KC = 8, LEN = (capS || capE) ? curve.getLength() : 1;   // kopuły: współrzędna u tekstury dalej wzdłuż łuku (dawniej stała u → promieniste smugi „gwiazdy” na ślepych końcach)
     if (capS) { // kopuła na początku: od wierzchołka do pierwszego pierścienia
       var P0 = curve.getPointAt(0), T0 = frames.tangents[0], r0 = rFn(0);
-      for (k = KC; k >= 1; k--) { var a0 = k / KC * Math.PI / 2; rings.push({ c: P0.clone().addScaledVector(T0, -r0 * Math.sin(a0)), r: r0 * Math.cos(a0), N: frames.normals[0], B: frames.binormals[0], u: 0, cap: P0, cr: r0 }); }
+      for (k = KC; k >= 1; k--) { var a0 = k / KC * Math.PI / 2; rings.push({ c: P0.clone().addScaledVector(T0, -r0 * Math.sin(a0)), r: r0 * Math.cos(a0), N: frames.normals[0], B: frames.binormals[0], u: -r0 * a0 / LEN, cap: P0, cr: r0 }); }
     }
     for (i = 0; i <= T; i++) rings.push({ c: curve.getPointAt(i / T), r: rFn(i / T), N: frames.normals[i], B: frames.binormals[i], u: i / T });
     if (capE) {
       var P1 = curve.getPointAt(1), T1 = frames.tangents[T], r1 = rFn(1);
-      for (k = 1; k <= KC; k++) { var a1 = k / KC * Math.PI / 2; rings.push({ c: P1.clone().addScaledVector(T1, r1 * Math.sin(a1)), r: r1 * Math.cos(a1), N: frames.normals[T], B: frames.binormals[T], u: 1, cap: P1, cr: r1 }); }
+      for (k = 1; k <= KC; k++) { var a1 = k / KC * Math.PI / 2; rings.push({ c: P1.clone().addScaledVector(T1, r1 * Math.sin(a1)), r: r1 * Math.cos(a1), N: frames.normals[T], B: frames.binormals[T], u: 1 + r1 * a1 / LEN, cap: P1, cr: r1 }); }
     }
     var pos = [], nor = [], uv = [], idx = [], n = new THREE.Vector3(), v3 = new THREE.Vector3();
     rings.forEach(function (g) {
@@ -82,50 +82,74 @@
   }
 
 
-  /* ---------- geometria widoku endoskopowego: przedłużenie końców + suma świateł ---------- */
-  // usuwa ściany każdej rury leżące w świetle innej rury -> otwarte, szczelne zespolenia
+  /* ---------- GEM — geometria widoku endoskopowego: przedłużenie końców + suma świateł ---------- */
+  // usuwa ściany każdej rury leżące w świetle innej rury -> otwarte, szczelne zespolenia.
+  // Pole odległości od innych rur liczone w wierzchołkach; trójkąt przecięty granicą jest przycinany dokładnie po niej
+  // (nowe wierzchołki na krawędziach), więc brzeg otworu jest gładki — dawniej wypadały całe trójkąty i zostawały „zęby”.
   function unionCut(items, margin) {
     margin = margin || 0.03;
+    var LV = -margin;   // zostaje to, co nie głębiej niż margin w świetle innej rury (szczelny styk obu ścian)
     var samp = items.map(function (it) {
       var n = Math.max(20, Math.round(it.len / 0.08)), P = [], R = [], box = new THREE.Box3(), mr = 0;
       for (var i = 0; i <= n; i++) { var t = i / n, p = it.curve.getPointAt(t), r = it.r(t); P.push(p); R.push(r); box.expandByPoint(p); if (r > mr) mr = r; }
       box.expandByScalar(mr + 0.05);
-      return { P: P, R: R, n: n, box: box, T0: it.curve.getTangentAt(0), T1: it.curve.getTangentAt(1) };
+      return { P: P, R: R, n: n, box: box, far: box.clone().expandByScalar(1.5) };   // far: pole liczone także tuż poza rurą (krawędzie trójkątów)
     });
-    var c = new THREE.Vector3(), tmp = new THREE.Vector3();
-    return items.map(function (it, a) {
-      var pos = it.geo.attributes.position.array, idx = it.geo.index.array, keep = [];
-      var cands = [];
-      samp.forEach(function (s, b) { if (b !== a && s.box.intersectsBox(samp[a].box)) cands.push(b); });
-      for (var f = 0; f < idx.length; f += 3) {
-        var i0 = idx[f] * 3, i1 = idx[f + 1] * 3, i2 = idx[f + 2] * 3;
-        c.set((pos[i0] + pos[i1] + pos[i2]) / 3, (pos[i0 + 1] + pos[i1 + 1] + pos[i2 + 1]) / 3, (pos[i0 + 2] + pos[i1 + 2] + pos[i2 + 2]) / 3);
-        var inside = false;
-        tmp.set(pos[i0], pos[i0 + 1], pos[i0 + 2]);
-        var e1 = tmp.distanceTo(c.clone().set(pos[i1], pos[i1 + 1], pos[i1 + 2])), e2 = tmp.distanceTo(c.clone().set(pos[i2], pos[i2 + 1], pos[i2 + 2]));
-        var em = 0.6 * Math.max(e1, e2);
-        c.set((pos[i0] + pos[i1] + pos[i2]) / 3, (pos[i0 + 1] + pos[i1 + 1] + pos[i2 + 1]) / 3, (pos[i0 + 2] + pos[i1 + 2] + pos[i2 + 2]) / 3);
-        for (var k = 0; k < cands.length && !inside; k++) {
-          var s = samp[cands[k]]; if (!s.box.containsPoint(c)) continue;
-          var bi = 0, bd = Infinity, j, d;
-          for (j = 0; j <= s.n; j += 8) { d = c.distanceToSquared(s.P[j]); if (d < bd) { bd = d; bi = j; } }
-          var lo = Math.max(0, bi - 9), hi = Math.min(s.n, bi + 9);
-          for (j = lo; j <= hi; j++) { d = c.distanceToSquared(s.P[j]); if (d < bd) { bd = d; bi = j; } }
-          if (Math.sqrt(bd) < s.R[bi] - margin - em) inside = true;
-          else if (em > 0.15) { // długie, wąskie trójkąty (np. przy szczycie kopuły): usuń, gdy wszystkie trzy wierzchołki są w świetle
-            var all = true;
-            for (var q = 0; q < 3 && all; q++) {
-              var iv = idx[f + q] * 3; tmp.set(pos[iv], pos[iv + 1], pos[iv + 2]);
-              var vd = Infinity, vj = 0; for (j = Math.max(0, bi - 14); j <= Math.min(s.n, bi + 14); j++) { d = tmp.distanceToSquared(s.P[j]); if (d < vd) { vd = d; vj = j; } }
-              if (Math.sqrt(vd) >= s.R[vj] - margin) all = false;
-            }
-            if (all) inside = true;
-          }
+    var q = new THREE.Vector3();
+    // f(p) = odległość od osi innej rury (najbliższy punkt łamanej osi) minus promień w tym miejscu: < 0 w świetle, 0 na ścianie;
+    // za końcem osi — kula wokół końca (jak kopuła); minimum po rurach
+    var e0 = new THREE.Vector3(), w0 = new THREE.Vector3();
+    function field(cands, x, y, z) {
+      q.set(x, y, z); var best = 1e3;
+      for (var k = 0; k < cands.length; k++) {
+        var s = samp[cands[k]]; if (!s.far.containsPoint(q)) continue;
+        var bi = 0, bd = Infinity, j, d;
+        for (j = 0; j <= s.n; j += 8) { d = q.distanceToSquared(s.P[j]); if (d < bd) { bd = d; bi = j; } }
+        var lo = Math.max(0, bi - 12), hi = Math.min(s.n, bi + 12);
+        for (j = lo; j <= hi; j++) { d = q.distanceToSquared(s.P[j]); if (d < bd) { bd = d; bi = j; } }
+        var fb = Math.sqrt(bd) - s.R[bi];
+        for (var side = -1; side <= 1; side += 2) {   // odcinki osi po obu stronach najbliższej próbki
+          var j2 = bi + side; if (j2 < 0 || j2 > s.n) continue;
+          e0.subVectors(s.P[j2], s.P[bi]); var L2 = e0.lengthSq(); if (L2 < 1e-12) continue;
+          var tau = w0.subVectors(q, s.P[bi]).dot(e0) / L2; if (tau <= 0) continue; if (tau > 1) tau = 1;
+          w0.copy(s.P[bi]).addScaledVector(e0, tau);
+          var fs = q.distanceTo(w0) - (s.R[bi] + (s.R[j2] - s.R[bi]) * tau); if (fs < fb) fb = fs;
         }
-        if (!inside) keep.push(idx[f], idx[f + 1], idx[f + 2]);
+        if (fb < best) best = fb;
+      }
+      return best;
+    }
+    return items.map(function (it, a) {
+      var pos = it.geo.attributes.position.array, nor = it.geo.attributes.normal.array, uvs = it.geo.attributes.uv.array, idx = it.geo.index.array;
+      var nv = pos.length / 3, cands = [];
+      samp.forEach(function (s, b) { if (b !== a && s.box.intersectsBox(samp[a].box)) cands.push(b); });
+      var F = new Float32Array(nv);
+      for (var v = 0; v < nv; v++) F[v] = cands.length ? field(cands, pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]) : 1e3;
+      var P2 = Array.prototype.slice.call(pos), N2 = Array.prototype.slice.call(nor), U2 = Array.prototype.slice.call(uvs), keep = [], cut = {};
+      function edge(i, j) {   // wierzchołek na krawędzi i–j w miejscu f = LV (wspólny dla obu trójkątów przy tej krawędzi)
+        var key = i < j ? i + ':' + j : j + ':' + i; if (cut[key] !== undefined) return cut[key];
+        var t = (LV - F[i]) / (F[j] - F[i]), k3, nx, ny, nz, l;
+        for (k3 = 0; k3 < 3; k3++) P2.push(pos[i * 3 + k3] + (pos[j * 3 + k3] - pos[i * 3 + k3]) * t);
+        nx = nor[i * 3] + (nor[j * 3] - nor[i * 3]) * t; ny = nor[i * 3 + 1] + (nor[j * 3 + 1] - nor[i * 3 + 1]) * t; nz = nor[i * 3 + 2] + (nor[j * 3 + 2] - nor[i * 3 + 2]) * t;
+        l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; N2.push(nx / l, ny / l, nz / l);
+        U2.push(uvs[i * 2] + (uvs[j * 2] - uvs[i * 2]) * t, uvs[i * 2 + 1] + (uvs[j * 2 + 1] - uvs[i * 2 + 1]) * t);
+        return (cut[key] = P2.length / 3 - 1);
+      }
+      for (var f = 0; f < idx.length; f += 3) {
+        var T = [idx[f], idx[f + 1], idx[f + 2]], inn = 0;
+        for (var e = 0; e < 3; e++) if (F[T[e]] < LV) inn++;
+        if (inn === 0) { keep.push(T[0], T[1], T[2]); continue; }
+        if (inn === 3) continue;
+        var poly = [];   // przycięcie trójkąta (kolejność wierzchołków zachowana -> ta sama strona ściany)
+        for (e = 0; e < 3; e++) {
+          var i0 = T[e], i1 = T[(e + 1) % 3], in0 = F[i0] < LV, in1 = F[i1] < LV;
+          if (!in0) poly.push(i0);
+          if (in0 !== in1) poly.push(edge(i0, i1));
+        }
+        for (e = 1; e + 1 < poly.length; e++) keep.push(poly[0], poly[e], poly[e + 1]);
       }
       var g = new THREE.BufferGeometry();
-      g.setAttribute('position', it.geo.attributes.position); g.setAttribute('normal', it.geo.attributes.normal); g.setAttribute('uv', it.geo.attributes.uv);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N2, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2));
       g.setIndex(keep);
       return g;
     });
@@ -403,7 +427,7 @@
       jejObj()
     ],
     marks: [
-      { kind: 'line', name: 'Linia cięcia', postName: 'Linia zszywek', color: COL.cut, colors: [[1.5, COL.cut], [2, COL.staple]], opacity: [[0.05, 0], [0.55, 1]], pts: staple }
+      { kind: 'line', name: 'Linia cięcia', postName: 'Linia zszywek', color: COL.cut, colors: [[1.5, COL.cut], [2, COL.staple]], opacity: [[0.05, 0], [0.55, 1]], pts: staple, fireFromEnd: true }
     ],
     papilla: { obj: 'duo', near: PAP.near, dir: PAP.dir },
     routePost: [{ obj: 'eso' }, { obj: 'sleeve', note: 'Wąski rękaw — uwaga na wcięcie kątowe' }, { obj: 'duo', to: 'papilla', note: 'Opuszka i część zstępująca — brodawka w typowej orientacji' }]

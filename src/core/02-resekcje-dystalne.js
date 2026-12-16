@@ -8,17 +8,20 @@
   var DUO_CUT = sub(C.DUO, DUO_R, 0, tS + 0.01, 12);
   var DUO_STUMP_R = profile([[0, 0.05], [0.05, 1.05], [1, 1.0]]);
   var DG_OFF = [[1.15, [0, 0, 0]], [1.9, [4, -1, 6]]];
+  // gastrektomia dystalna: preparat w kadrze „Stapler” bez zmiany koloru i przezroczystości (uwaga z formularza 15.12.2026: półprzezroczysty żołądek
+  // „przepuszczał” aortę); odsuwa się i znika dopiero w kadrze „Usunięcie” (m 2 → 3). Bez argumentu — dawny przebieg (np. Whipple).
+  var DG_STAY = { offset: [[2.05, [0, 0, 0]], [2.8, [4, -1, 6]]], opacity: [[2.05, 1], [2.8, 0]] };
 
   function remObj(post, morph) {
     return { id: 'rem', name: 'Żołądek', postName: 'Kikut żołądka', pre: REM_DG, post: post || { path: REM_DG.path, r: remTaper }, morph: morph || [2.0, 2.3],
       color: COL.stomach, mucosa: 'rugae', tint: MUC.stomach, labels: [L('Żołądek', 0.45, PRE), L('Kikut żołądka', 0.4, POST)] };
   }
-  function specDG() {
-    return { id: 'spec', name: 'Część dystalna żołądka', pre: SPEC_DG, colors: SPEC_COL, opacity: SPEC_OP, offset: DG_OFF,
+  function specDG(stay) {
+    return { id: 'spec', name: 'Część dystalna żołądka', pre: SPEC_DG, colors: stay ? [[0, COL.stomach]] : SPEC_COL, opacity: stay ? DG_STAY.opacity : SPEC_OP, offset: stay ? DG_STAY.offset : DG_OFF,
       mucosa: 'rugae', tint: MUC.stomach, labels: [L('Preparat: antrum z odźwiernikiem', 0.35, [0.5, 1.5])] };
   }
   function duoCutObj() {
-    return { id: 'duoCut', name: 'Opuszka', pre: DUO_CUT, colors: [[0, COL.bowel], [0.7, COL.spec]], opacity: SPEC_OP, offset: DG_OFF, mucosa: 'circular', tint: MUC.bowel };
+    return { id: 'duoCut', name: 'Opuszka', pre: DUO_CUT, colors: [[0, COL.bowel]], opacity: DG_STAY.opacity, offset: DG_STAY.offset, mucosa: 'circular', tint: MUC.bowel };
   }
   function duoStumpObj() {
     return { id: 'duo', name: 'Dwunastnica', pre: tgDuoPre, post: { path: tgDuoPre.path, r: DUO_STUMP_R }, morph: [2.0, 2.3],
@@ -53,7 +56,7 @@
       post: 'Ciągłość przewodu zachowana; treść pokarmowa i żółć spotykają się w dwunastnicy.',
       endoPost: 'Z kikuta żołądka przez zespolenie wprost do dwunastnicy. Brodawka w typowej orientacji.'
     },
-    objects: [eso(), remObj(REM_BI, [2.35, 3.0]), specDG(), duoCutObj(),
+    objects: [eso(), remObj(REM_BI, [2.35, 3.0]), specDG(true), duoCutObj(),
       { id: 'duo', name: 'Dwunastnica', pre: tgDuoPre, post: DUO_BI, morph: [2.35, 3], color: COL.bowel, mucosa: 'circular', tint: MUC.bowel, labels: [L('Dwunastnica', 0.4, ALL)] },
       jejWhole()],
     marks: DG_CUTS.concat([ringAt(DUO_BI.path, DUO_BI.r, [0.9, 0.25, 1.1], { name: 'Zespolenie żołądkowo-dwunastnicze', color: COL.anast, opacity: ANAST_OP })]),
@@ -95,7 +98,7 @@
         endoPost: braun ? 'Z kikuta do pętli doprowadzającej; po drodze otwór zespolenia Brauna. Brodawka od strony dystalnej.'
           : 'Z kikuta żołądka wylot doprowadzający, wstecznie do kikuta dwunastnicy. Brodawka od strony dystalnej, w odwróconej orientacji.'
       },
-      objects: [eso(), remObj(), specDG(), duoCutObj(), duoStumpObj(),
+      objects: [eso(), remObj(), specDG(true), duoCutObj(), duoStumpObj(),
         { id: 'aff', name: 'Jelito czcze', postName: 'Pętla doprowadzająca', pre: split.parts[0], post: { path: aff, r: flat(1.0) }, morph: [2.35, 3],
           colors: [[2.35, COL.bowel], [2.95, COL.bp]], mucosa: 'circular', tint: MUC.bowel, labels: [L('Jelito czcze', 0.5, PRE), L('Pętla doprowadzająca', 0.62, POST)] },
         { id: 'eff', name: 'Jelito czcze', postName: 'Pętla odprowadzająca', pre: split.parts[1], post: { path: eff, r: flat(1.0) }, morph: [2.35, 3],
@@ -127,7 +130,7 @@
       post: 'Zielona pętla Roux prowadzi pokarm, żółta pętla biliopankreatyczna żółć i sok trzustkowy, niebieski kanał wspólny.',
       endoPost: 'Z kikuta przez GJ w pętlę Roux, przy zespoleniu JJ wstecznie pętlą biliopankreatyczną. Brodawka od strony dystalnej.'
     },
-    objects: [eso(), remObj(), specDG(), duoCutObj(), duoStumpObj(),
+    objects: [eso(), remObj(), specDG(true), duoCutObj(), duoStumpObj(),
       { id: 'bp', name: 'Jelito czcze', postName: 'Pętla biliopankreatyczna', pre: dgSplit.parts[0], post: { path: BP, r: flat(1.0) }, morph: [2.35, 3],
         colors: [[2.35, COL.bowel], [2.95, COL.bp]], mucosa: 'circular', tint: MUC.bowel, labels: [L('Pętla biliopankreatyczna', 0.45, POST)] },
       { id: 'roux', name: 'Jelito czcze', postName: 'Pętla Roux (alimentacyjna)', pre: dgSplit.parts[1], post: { path: ROUX_D, r: BLIND }, morph: [2.35, 3],

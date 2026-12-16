@@ -34,6 +34,9 @@
     var rw = B.rectLat(yy) - B.RECT_MED;
     return { defect: 2 * hw * WALL.CM, rectus: rw * WALL.CM, ratio: hw > 0 ? (2 * rw) / (2 * hw) : Infinity };
   };
+  // uwypuklenie skóry nad przepukliną (kopuła) i boczne odsunięcie mięśni prostych — wspólne dla sceny zabiegu (12-przepukliny) i slajdu „Dostęp”
+  WALL.hwAt = function (h, y) { var u = 1 - Math.pow((y - h.yc) / h.hl, 2); return u > 0 ? h.hw * Math.sqrt(u) : 0; };
+  WALL.dome = function (h, x, y, ox, oy) { var e = 1 - Math.pow(x / (h.hw + ox), 2) - Math.pow((y - h.yc) / (h.hl + oy), 2); return e > 0 ? Math.pow(e, 0.55) : 0; };
   A.WALL = WALL;
 
   /* ---------- zabiegi ---------- */
@@ -130,9 +133,43 @@
   }
   var UMB = { cat: 'hernia', id: 'umb', short: 'Przepuklina pępkowa', title: 'Przepuklina pępkowa — naprawa otwarta', variants: [umbVar(true), umbVar(false)] };
 
+  /* slajd „Dostęp” (12-dostep, ANAT.ACCESS): ten sam model powłok co w pozostałych zabiegach — punkt wyjścia herniologii (uwaga autora 2026-12-08:
+     „punktem wyjścia powinien zawsze być ten model powłok — ewentualnie rozbudowany”). Rozbudowa: skin(x, y) — uwypuklenie skóry nad przepukliną
+     (przesunięcie ujemne, na zewnątrz), rect(y) — boczne odsunięcie mięśni prostych przy ubytku w linii białej. Jeden dostęp na wariant (okno: „Jeden dostęp”). */
+  var HI = WALL.HER.inc, HU = WALL.HER.umb, BODYBOX = [[-9.4, -20.1, -3], [9.4, 8.7, 4.2]],
+    CAMH = { t: [-10.5, -4.6, 0.8], tp: [0, -4.6, 0.8], az: 0, el: 12, k: 1.14, box: BODYBOX };   // box — odległość jak w innych zabiegach (bryła tułowia, nie mała bryła przekroju)
+  WALL.BODYBOX = BODYBOX;
+  function ventralAcc(h, ox, rect, set) { return { target: [0, h.yc, 1], cam: CAMH, skin: function (x, y) { return -h.bulge * WALL.dome(h, x, y, ox, ox); }, rect: rect ? function (y) { return WALL.hwAt(h, y); } : null, open: set }; }
+  // cięcie pośrodkowe przez bliznę, nad całą przepukliną (pępek omijany łukiem po lewej stronie chorego, jak w laparotomii pośrodkowej)
+  var MID = [[0, HI.yc + HI.hl + 0.8], [0, -4.2], [0.46, -4.75], [0.66, -5.5], [0.46, -6.25], [0, -6.8], [0, HI.yc - HI.hl - 0.8]];
+  function midSet(text) { return { title: 'Dostęp otwarty: laparotomia pośrodkowa', short: 'cięcie pośrodkowe przez bliznę', side: 0, text: text, ports: [],
+    cuts: [{ pts: MID, name: 'Laparotomia pośrodkowa', sub: 'przez bliznę, nad całą przepukliną', t: [-0.86, -0.46], open: [-0.42, -0.12], w: 0.85 }] }; }
+  A.ACCESS.tar = ventralAcc(HI, 2.2, true, midSet('Cięcie w linii pośrodkowej przez starą bliznę, na całej długości przepukliny; blizna i nadmiar skóry wycięte. Rana prowadzi do worka przepuklinowego. Mięśnie proste odsunięte bocznie od ubytku w linii białej.'));
+  A.ACCESS.acs = ventralAcc(HI, 2.2, true, midSet('Cięcie w linii pośrodkowej przez starą bliznę, na całej długości przepukliny; z tej rany unosi się płaty skórno-tłuszczowe aż za kresę półksiężycowatą. Mięśnie proste odsunięte bocznie od ubytku w linii białej.'));
+  var UARC = []; for (var ua = 0; ua <= 8; ua++) { var th = Math.PI + Math.PI * ua / 8; UARC.push([1.35 * Math.cos(th), HU.yc + 1.35 * Math.sin(th)]); }
+  A.ACCESS.umb = ventralAcc(HU, 1.5, false, { title: 'Dostęp otwarty: cięcie pod pępkiem', short: 'cięcie łukowate pod pępkiem', side: 0, ports: [],
+    text: 'Cięcie łukowate pod pępkiem, wzdłuż jego dolnego brzegu; skóra pępka zostaje połączona z powłokami. Nad pępkiem uwypuklenie przepukliny.',
+    cuts: [{ pts: UARC, name: 'Cięcie pod pępkiem', sub: 'łukowate, wzdłuż dolnego brzegu pępka', t: [-0.86, -0.46], open: [-0.42, -0.12], w: 0.4 }] });
+  A.ACCESS.umb.cam = { t: [-7.2, -5.2, 0.8], tp: [0, -5.6, 0.8], az: 0, el: 12, k: 0.72, kp: 0.9, box: BODYBOX };   // bliżej — małe cięcie pod pępkiem
+  TAR.access = 'tar'; ACS0.access = ACS.access = 'acs'; UMB.variants.forEach(function (v) { v.access = 'umb'; });
+
+  /* jedna karta „Rozdzielenie komponentów” zamiast dawnych tar i acs (osie wariantów, docs/TECHNICAL.md; układ zatwierdzony przez autora 7.12.2026):
+     Rodzaj × Siatka, połączenia bez wariantu wyszarzone; id karty — dawne „tar”, otwiera się na TAR (vdef); warianty Ramireza z dawnej karty acs (base: piśmiennictwo BIB.P.acs) */
+  var AX_SEP = [{ id: 'rodzaj', name: 'Rodzaj', vals: [{ id: 'przed', name: 'Przednie (Ramirez)', title: 'Przecięcie rozcięgna mięśnia skośnego zewnętrznego' },
+    { id: 'tyl', name: 'Tylne (TAR)', title: 'Przestrzeń zamięśniowa poszerzona przez przecięcie mięśnia poprzecznego brzucha' }] },
+    { id: 'siatka', name: 'Siatka', vals: [{ id: 'bez', name: 'Bez siatki' }, { id: 'onlay', name: 'Onlay', title: 'Na pochewce przedniej i rozcięgnie, pod tkanką podskórną' },
+      { id: 'sublay', name: 'Sublay', title: 'Za mięśniami prostymi, oddzielona od trzewi warstwą tylną' }] }];
+  ACS0.vshort = 'Przednie (Ramirez), bez siatki'; ACS0.ax = { rodzaj: 'przed', siatka: 'bez' }; ACS0.base = 'acs';
+  ACS.vshort = 'Przednie (Ramirez), onlay'; ACS.ax = { rodzaj: 'przed', siatka: 'onlay' }; ACS.base = 'acs';
+  TAR.vshort = 'Tylne (TAR), sublay'; TAR.ax = { rodzaj: 'tyl', siatka: 'sublay' };
+  var SEP = { cat: 'hernia', id: 'tar', short: 'Rozdzielenie komponentów', title: 'Rozdzielenie komponentów — przednie (Ramirez) i tylne (TAR)', variants: [ACS0, ACS, TAR],
+    axes: AX_SEP, refsByVariant: true, vdef: 'tar' };
+  A.checkAxes(SEP);
+  A.ALIAS.acs = ['tar', 'acs-orig'];   // ulubione zapisane pod dawnym id karty
+
   // pozycja na liście: kategoria „Herniologia” po jelicie grubym (przed badaniami)
   var at = A.PROCS.length; A.PROCS.forEach(function (p, i) { if (p.cat === 'trials' && at === A.PROCS.length) at = i; });
-  A.PROCS.splice(at, 0, UMB, { cat: 'hernia', id: 'tar', short: TAR.short, title: TAR.title, variants: [TAR] }, { cat: 'hernia', id: 'acs', short: ACS.short, title: 'Przednie rozdzielenie komponentów (Ramirez)', variants: [ACS0, ACS] });
+  A.PROCS.splice(at, 0, UMB, SEP);
   var ci = A.CATS.length; A.CATS.forEach(function (c, i) { if (c.id === 'trials') ci = i; });
   A.CATS.splice(ci, 0, { id: 'hernia', name: 'Herniologia' });
 })(typeof window !== 'undefined' ? window : globalThis);

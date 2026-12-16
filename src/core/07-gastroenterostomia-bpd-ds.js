@@ -4,11 +4,13 @@
   // mankiet z dna żołądka wokół dolnego przełyku: kąt 0° = przód; łuk od a0 do a1 (stopnie)
   /* ---------- Gastroenterostomia omijająca (żołądkowo-jelitowa bok-do-boku) ---------- */
   var GEBP = (function () {
-    var tG = 0.6, p = C.STOM.getPointAt(tG), TT = C.STOM.getTangentAt(tG), d = new THREE.Vector3(0, -0.55, 0.85); d.sub(TT.clone().multiplyScalar(d.dot(TT))).normalize();
+    // zespolenie na krzywiźnie większej (ku dołowi, bokowi i do przodu); pętle w jamie brzusznej — wewnątrz mięśni ściany (obrys tułowia z TK,
+    // ok. 0,2 j. zapasu; decyzja autora 11.12.2026): doprowadzająca od więzadła Treitza w górę przy bocznej ścianie, odprowadzająca przyśrodkowo w dół
+    var tG = 0.6, p = C.STOM.getPointAt(tG), TT = C.STOM.getTangentAt(tG), d = new THREE.Vector3(0.5, -0.5, 0.7); d.sub(TT.clone().multiplyScalar(d.dot(TT))).normalize();
     var rS = STOMACH_R(tG), G = p.clone().addScaledVector(d, rS + 0.5), a = TT.clone();
     var q = function (k, kd) { return G.clone().addScaledVector(a, k).addScaledVector(d, kd || 0).toArray(); };
-    var AFFG = [[3.1, -4.0, -1.6], [4.8, -4.4, -1.0], [6.2, -5.6, 0.8], [7.2, -3.4, 2.8], [7.8, -0.4, 3.4], [7.3, 2.0, 3.8], [6.0, 1.7, 3.8], q(-1.2, 0.15), q(0)];
-    var EFFG = [q(0), q(1.2, 0.1), q(2.4, 0.9), [-0.6, -5.0, 3.4], [0.2, -7.8, 2.8], [2.4, -9.6, 2.2], [4.8, -10.8, 1.4]];
+    var AFFG = [[3.1, -4.0, -1.6], [4.8, -4.4, -1.0], [6.3, -4.5, 0.3], [7.1, -2.7, 1.1], [7.2, -0.8, 1.4], [7.0, 0.3, 1.9], q(-1.2), q(0)];
+    var EFFG = [q(0), q(1.2, 0.1), q(2.4), [-0.6, -5.0, 3.0], [0.2, -7.8, 2.8], [2.4, -9.6, 2.2], [4.8, -10.8, 1.4]];
     var sp = jejSplit([AFFG, EFFG]), LZ = [q(-1.3, -0.95), q(0, -1.0), q(1.3, -0.95)];
     var an = {
       ctOverride: { stom: 'contrast' },   // żołądek opróżnia się przez zespolenie — kontrast w żołądku i pętli odprowadzającej
@@ -42,8 +44,20 @@
       routePost: [{ obj: 'eso' }, { obj: 'stom', from: GEJ_IN, to: nearestT(C.STOM, G.toArray()), note: 'Żołądek — zespolenie na krzywiźnie większej' },
         { obj: 'aff', from: 1, to: 0, note: 'Pętla doprowadzająca wstecznie do więzadła Treitza' }, { obj: 'duo', from: 1, to: 'papilla', note: 'Dwunastnica od strony dystalnej — brodawka' }]
     };
-    return branchify(an, 2, AFFB, EFFB('eff'));
+    branchify(an, 2, AFFB, EFFB('eff'));
+    an.routePost.branches[1].endText = 'Pętla odprowadzająca — dalej poza zakresem modelu';
+    an.routePost.branches[1].label = 'Pętla odprowadzająca (common limb)';   // uwaga z formularza 15.12.2026   // drogi „dalej w dół” z napisem końcowym (decyzja autora 11.12.2026)
+    return an;
   })();
+
+  /* drogi „dalej w dół” w Scopinaro, BPD-DS i SADI-S (autor 11.12.2026): napis końcowy z nazwą odcinka; w SADI-S druga droga
+     to kanał wspólny — ta sama nazwa w oknie wyboru i na pasku u góry (postName odcinka eff). Gastroenterostomia: zob. Żołądek. */
+  var CC_END = 'Kanał wspólny — dalej poza zakresem modelu';
+  function ccEnd(rp, sadi) {
+    var b = rp.branches[1];
+    if (sadi) { b.label = 'Kanał wspólny'; b.steps = b.steps.map(function (s) { return Object.assign({}, s, { note: 'Kanał wspólny — dalej w dół' }); }); }
+    b.endText = CC_END; return rp;
+  }
 
   /* ---------- BPD sposobem Scopinaro ---------- */
   var SCOP = (function () {
@@ -53,6 +67,7 @@
       notes: ['Resekcja dystalna żołądka (zostaje ok. 200–500 ml) z zamknięciem kikuta dwunastnicy.',
         'Jelito kręte przecięte ok. 250 cm od zastawki: dalszy koniec (pętla alimentacyjna) do kikuta żołądka, bliższy (biliopankreatyczny) wszyty ok. 50 cm od zastawki — krótki kanał wspólny.',
         'Poprzednik przełączenia dwunastniczego (BPD-DS); bez odźwiernika częstsze owrzodzenia brzeżne i zespół poposiłkowy. Silne niedobory — obowiązkowa suplementacja.',
+        'Dziś wykonywana rzadko — wyparta przez przełączenie dwunastnicze (BPD-DS) i SADI-S; ma głównie znaczenie historyczne.',
         'Do brodawki: przez zespolenie żołądkowo-krętnicze, pętlą alimentacyjną (ok. 200 cm) do zespolenia krętniczo-krętniczego, dalej wstecznie bardzo długą pętlą biliopankreatyczną — w praktyce enteroskopia lub dostęp chirurgiczny.',
         'Długości pętli na schemacie skrócone.'],
       frames: Object.assign({}, DGRY.frames, {
@@ -78,7 +93,7 @@
       var y = {}; for (var k in x) y[k] = k === 'note' && RN[x[k]] ? RN[x[k]] : k === 'prefix' || k === 'branches' || k === 'steps' ? renNotes(x[k]) : x[k];
       return y;
     }
-    o.routePost = renNotes(DGRY.routePost);
+    o.routePost = ccEnd(renNotes(DGRY.routePost));
     return o;
   })();
 
@@ -150,7 +165,8 @@
         : [{ obj: 'eso' }, { obj: 'sleeve', note: 'Rękaw żołądkowy' }, { obj: 'bulb', note: 'Odźwiernik i opuszka — zespolenie DI' }, { obj: 'roux', from: [-3.1, 0.9, 3.9], note: 'Pętla alimentacyjna' },
           { obj: 'bp', from: 1, to: 0, note: 'Przy zespoleniu krętniczo-krętniczym wstecznie pętlą biliopankreatyczną' }, { obj: 'duo', from: 1, to: 'papilla', note: 'Kikut dwunastnicy od strony dystalnej — brodawka' }]
     };
-    return branchify(an, sadi ? 3 : 4, sadi ? AFFB : BIL, sadi ? EFFB('eff') : CCB('cc'));
+    branchify(an, sadi ? 3 : 4, sadi ? AFFB : BIL, sadi ? EFFB('eff') : CCB('cc')); ccEnd(an.routePost, sadi);
+    return an;
   }
   var SADIS = dsAnat(true), BPDDS = dsAnat(false);
 

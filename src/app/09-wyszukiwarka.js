@@ -1,22 +1,28 @@
   /* ---------- wyszukiwarka zabiegów (nazwy, warianty, opisy; PL i EN, bez polskich znaków) ---------- */
   function fold(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l'); }
   var SIDX = null;
+  // dokładne nazwy karty (PL, EN, bez dopisku w nawiasie) — wpisana pełna nazwa stawia kartę na pierwszym miejscu („bypass” → „Bypass”, nie „Gastroenterostomia omijająca”)
+  function cardNames(p) {
+    var n = [p.short, DICT[p.short]].filter(Boolean), out = [];
+    n.concat(n.map(function (x) { return x.replace(/\s*\([^)]*\)/g, ''); })).forEach(function (x) { x = fold(x).replace(/\s+/g, ' ').trim(); if (x && out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
   function searchIndex() {
     if (SIDX) return SIDX;
     SIDX = [];
     A.PROCS.forEach(function (p, i) {
       // badania: wyłącznie po nazwie (akronim, tytuł angielski, słowa kluczowe, numer rejestracji)
-      if (p.split) { var tn = fold([p.short, p.trial.full, p.keys, p.trial.nct].join(' ')); SIDX.push({ i: i, k: 0, multi: false, head: tn, vname: '', text: tn }); return; }
-      var base = [p.short, p.title, DICT[p.short], DICT[p.title]].join(' ');
+      if (p.split) { var tn = fold([p.short, p.trial.full, p.keys, p.trial.nct].join(' ')); SIDX.push({ i: i, k: 0, multi: false, head: tn, vname: '', text: tn, names: cardNames(p) }); return; }
+      var base = [p.short, p.title, DICT[p.short], DICT[p.title]].join(' '), names = cardNames(p);
       p.variants.forEach(function (v, k) {
         var vt = p.variants.length > 1 ? [v.vshort, v.title, v.sub, DICT[v.vshort], DICT[v.title], DICT[v.sub]].join(' ') : [v.sub, DICT[v.sub]].join(' ');
-        SIDX.push({ i: i, k: k, multi: p.variants.length > 1, head: fold(base), vname: fold(v.vshort + ' ' + (DICT[v.vshort] || '')), vtitle: p.variants.length > 1 ? fold(v.title + ' ' + (DICT[v.title] || '')) : '', text: fold(base + ' ' + vt) });
+        SIDX.push({ i: i, k: k, multi: p.variants.length > 1, head: fold(base), vname: fold(v.vshort + ' ' + (DICT[v.vshort] || '')), vtitle: p.variants.length > 1 ? fold(v.title + ' ' + (DICT[v.title] || '')) : '', text: fold(base + ' ' + vt), names: names });
       });
     });
     return SIDX;
   }
   function searchRun(q) {
-    var w = fold(q).split(/\s+/).filter(Boolean), out = [], seen = {};
+    var w = fold(q).split(/\s+/).filter(Boolean), out = [], seen = {}, qn = w.join(' ');
     if (!w.length) return out;
     searchIndex().forEach(function (e) {
       if (!w.every(function (x) { return e.text.indexOf(x) >= 0; })) return;
@@ -28,7 +34,7 @@
       if (seen[key]) return; seen[key] = 1;
       // pełny tytuł wariantu (np. dawna nazwa karty „Resekcja odbytnicy”, „Resekcja zagięcia śledzionowego”) przed trafieniem tylko w opisie
       var tHit = !!e.vtitle && w.every(function (x) { return e.vtitle.indexOf(x) >= 0; });
-      out.push({ i: e.i, k: procHit && e.multi ? vdefOf(A.PROCS[e.i]) : e.k, variant: !procHit && e.multi, score: vHit ? 0 : procHit ? 1 : tHit ? 1.5 : 2 });
+      out.push({ i: e.i, k: procHit && e.multi ? vdefOf(A.PROCS[e.i]) : e.k, variant: !procHit && e.multi, score: procHit && e.names.indexOf(qn) >= 0 ? -1 : vHit ? 0 : procHit ? 1 : tHit ? 1.5 : 2 });
     });
     var named = {}; out.forEach(function (r) { if (r.score === 0) named[r.i] = 1; });
     // SURGITOME-STUDY: tylko wybrane pozycje (studyVisible)

@@ -69,7 +69,8 @@ async function at(w,an,vi,fi,m){ const S=w.__sgTest.state(); w.__sgTest.open(an,
   w.__sgTest.open(anA,1,0); await sleep(60); if(!w.document.getElementById('acc').hidden) await lap();
   ok(!pose().hidden && /Ułożenie na prawym boku/.test(pose().textContent) && pose().querySelectorAll('.pz-port').length===3 && pose().querySelector('svg > g[transform]'),'adrenalektomia lewa: schemat na prawym boku, 3 trokary, odbity');
   w.__sgTest.open(anA,1,1); await sleep(60); ok(pose().hidden,'schemat ułożenia widoczny poza kadrem „Dostęp”');
-  const anO=A.PROCS.findIndex(p=>p.variants.some(v=>v.access && !A.ACCESS[v.access].pose)), viO=A.PROCS[anO].variants.findIndex(v=>v.access);
+  const noPose=v=>v.access && !A.ACCESS[v.access].pose && !A.ACCESS[v.access].torso;   // esofagektomie (torso): ułożenie w etapach — na plecach / na boku (uwaga 16.12.2026)
+  const anO=A.PROCS.findIndex(p=>p.variants.some(noPose)), viO=A.PROCS[anO].variants.findIndex(noPose);
   w.__sgTest.open(anO,viO,0); await sleep(60); if(!w.document.getElementById('acc').hidden) await lap(); ok(pose().hidden,'schemat ułożenia w zabiegu bez ułożenia na boku: '+A.PROCS[anO].id);
   const anT=A.PROCS.findIndex(p=>p.split); if(anT>=0){ w.__sgTest.open(anA,0,0); await sleep(40); await lap(); w.__sgTest.open(anT,0,0); await sleep(60); ok(pose().hidden,'schemat ułożenia w widoku badań'); }
   // osie wariantów tyreoidektomii (7.12.2026): Zakres (lobektomia / całkowita) × Węzły (bez / VI / VI + boczna); lobektomia z limfadenektomią wyszarzona;

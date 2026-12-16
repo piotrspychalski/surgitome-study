@@ -56,13 +56,15 @@
     var aShaft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.1, 1.0, 12)), mBody); aShaft.position.y = -0.5;
     anv.add(aDisk, aCone, aShaft); anv.quaternion.copy(hq);
     var pts = [face.clone().addScaledVector(dir, -1.0)].concat(d.path.map(function (p) { return new V3().fromArray(p); }));
-    var shaft = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 80, 0.42, 12, false)), mDark);
+    // d.sc: skala staplera do średnicy narządów (e2sEea — przełyk 0,8, rura żołądkowa ~1: głowica 0,9 wystawałaby przez ścianę)
+    var sc = d.sc || 1; if (sc !== 1) { head.scale.setScalar(sc); anv.scale.setScalar(sc); }
+    var shaft = new THREE.Mesh(track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 80, 0.42 * sc, 12, false)), mDark);
     grp.add(shaft);
     var mats = [mBody, mDark, mFace];
     // d.extract (wydobycie, 04-jelito-grube colonExtract): przed zespoleniem kowadełko wchodzi do światła wydobytego końca okrężnicy na szwie kapciuchowym
     // i porusza się z nim przy odkładaniu do jamy brzusznej; w zespoleniu startuje z tego samego miejsca (koniec okrężnicy + kIn wzdłuż dir)
     var X = d.extract, kIn = X ? X.kIn : 0;
-    var anvilStart = X ? new V3().fromArray(d.anvil).addScaledVector(dir, kIn) : face.clone().addScaledVector(dir, 1.5), anvilDock = face.clone().addScaledVector(dir, 0.28);
+    var anvilStart = X ? new V3().fromArray(d.anvil).addScaledVector(dir, kIn) : face.clone().addScaledVector(dir, 1.5), anvilDock = face.clone().addScaledVector(dir, 0.28 * sc);
     var down = new V3().fromArray(d.path[d.path.length - 1]).sub(face).normalize();
     var el = mkLabel('Stapler okrężny (typu EEA)', '', '#aeb6be', 'seg'), el2 = mkLabel('Kowadełko', '', '#4a525a', 'seg');
     var pg = null, purse = null, knot = null, mPurse = null, labels = [], NP = 240, shaftL = 1, Y = new V3(0, 1, 0);
@@ -103,14 +105,14 @@
         var o = M.byId[X.obj], st = o && o.st;
         grp.visible = !!st; this.alpha = st ? 1 : 0; if (!st) return;
         head.visible = false; shaft.visible = false; pg.visible = true; mats.forEach(function (mm) { mm.opacity = 1; }); mBody.emissive.setScalar(0);
-        var t0 = X.w[0], uS = clamp01((m - t0) / 0.15), uA = sm((m - t0 - 0.15) / 0.13), uT = sm((m - t0 - 0.28) / 0.09);
+        var t0 = X.w[0], dd = X.d || [0.15, 0.13, 0.09], uS = clamp01((m - t0) / dd[0]), uA = sm((m - t0 - dd[0]) / dd[1]), uT = sm((m - t0 - dd[0] - dd[1]) / dd[2]);   // X.d — czasy: szew, kowadełko, zawiązanie
         var P = st.curve.getPointAt(1), T = st.curve.getTangentAt(1).normalize(), R = st.r(1), L = kIn + R * 0.95 + 0.45;
         this.carryL = L; setShaft(L);
         var q = new THREE.Quaternion().setFromUnitVectors(Y, T);
         pg.quaternion.copy(q); pg.position.copy(P).addScaledVector(T, -0.3 + (R * 0.92 + 0.3) * uT);
         var rr = (R + 0.1) * (1 - uT) + 0.3 * uT; purse.scale.set(rr, 1, rr);
         purse.visible = uS > 0 && uT < 0.9; purse.geometry.setDrawRange(0, Math.round(uS * NP) * 36); knot.visible = uT > 0.6;
-        anv.visible = m > t0 + 0.12; anv.quaternion.setFromUnitVectors(Y, T.clone().negate());
+        anv.visible = m > t0 + dd[0] * 0.8; anv.quaternion.setFromUnitVectors(Y, T.clone().negate());
         anv.position.copy(P).addScaledVector(T, 3.2 * (1 - uA) - kIn * uA);
         this.anchor = null; this.anchor2 = anv.visible ? anv.position.clone().addScaledVector(T, 1.4) : null;
         labels[0].anchor = pg.position.clone().addScaledVector(new V3(1, 0.4, 0.3).normalize(), R + 0.6); labels[0].alpha = uS > 0 && uT < 1 ? 1 : 0;

@@ -189,9 +189,9 @@
 
   /* ---------- zabiegi: fazy osi czasu ---------- */
   var OPS = {
-    'bcs-wle': { T: { acc: [0, 1], loc: [1, 2], exc: [2, 3], clip: [3, 4], close: [4, 5] }, end: 5, inc: 'arc', tum: 'uoq', kind: 'bcs' },
-    'bcs-rb': { T: { acc: [0, 1], loc: [1, 2], exc: [2, 3], clip: [3, 4], close: [4, 5] }, end: 5, inc: 'rb', tum: 'rb', kind: 'bcs' },
-    'bcs-wise': { T: { acc: [0, 1], loc: [1, 2], exc: [2, 3], clip: [3, 4], close: [4, 5] }, end: 5, inc: 'wise', tum: 'low', kind: 'bcs' },
+    'bcs-wle': { T: { acc: [0, 1], loc: [1, 2], exc: [2, 3], clip: [3, 4], mmg: [4, 5], close: [5, 6] }, end: 6, inc: 'arc', tum: 'uoq', kind: 'bcs' },
+    'bcs-rb': { T: { acc: [0, 1], loc: [1, 2], exc: [2, 3], clip: [3, 4], mmg: [4, 5], close: [5, 6] }, end: 6, inc: 'rb', tum: 'rb', kind: 'bcs' },
+    'bcs-wise': { T: { acc: [0, 1], loc: [1, 2], exc: [2, 3], clip: [3, 4], mmg: [4, 5], close: [5, 6] }, end: 6, inc: 'wise', tum: 'low', kind: 'bcs' },
     'mast-simple': { T: { acc: [0, 1], flap: [1, 2], gland: [2, 3], close: [3, 4] }, end: 4, inc: 'stewart', tum: 'mast', kind: 'mast', flat: true },
     'mast-ssm': { T: { acc: [0, 1], flap: [1, 2], gland: [2, 3], close: [3, 4] }, end: 4, inc: 'ssm', tum: 'mast', kind: 'mast', env: true },
     'mast-nsm': { T: { acc: [0, 1], flap: [1, 2], nac: [2, 3], gland: [3, 4], close: [4, 5] }, end: 5, inc: 'imf', tum: 'mast', kind: 'mast', env: true, nsm: true },
@@ -224,7 +224,8 @@
     tr: { t: [-2.5, -17.5, 1.0], az: -12, el: 12, k: 1.55, kp: 0.84 },
     back: { t: [-24.0, -2.5, -13.5], az: -122, el: 10, k: 0.90, kp: 0.66 },
     spec: { t: [-14.5, 3.2, 3.0], az: -26, el: 14, k: 0.56, kp: 0.44 },
-    xray: { t: [-25.6, 5.4, -1.2], az: -64, el: 10, k: 0.3, kp: 0.26 }
+    xray: { t: [-25.6, 5.4, -1.2], az: -64, el: 10, k: 0.3, kp: 0.26 },
+    mmg: { t: [-37.4, 4.6, 2.8], az: -12, el: 14, k: 0.76, kp: 0.56, tp: [-33.9, 5.6, 4.0] }
   };
   function fr(k, m0, m1, cam, short, title, cap, dur, caps) { var f = { k: k, kind: 'orbit', m0: m0, m1: m1, cam: 'custom', camP: CAM[cam], short: short, title: title, cap: cap }; if (dur) f.dur = dur; if (caps) f.caps = caps; return f; }
 
@@ -244,7 +245,11 @@
     'bcs-rb': ['Wycięcie z marginesem', 'Segment gruczołu z guzem wycięty z marginesem, od skóry do powięzi mięśnia piersiowego większego. Onkoplastyka I stopnia (Clough): wycięcie poniżej ok. 20% objętości piersi, kształt odtwarzany przesunięciem gruczołu, bez wycinania skóry.'],
     'bcs-wise': ['Wycięcie dolnego bieguna z guzem', 'Dolny biegun — skóra, gruczoł i guz z marginesem — wycięty w bloku. Mammoplastyka terapeutyczna (onkoplastyka II stopnia, Clough) pozwala wyciąć ok. 20–50% objętości piersi z szerokim marginesem i zachować kształt piersi.']
   };
-  var CLIP_CAP = 'Preparat oznaczony nićmi (np. krótka — brzeg górny, długa — boczny; konwencja ośrodka) i wysłany z opisem; przy zmianie niewyczuwalnej RTG preparatu potwierdza guz i znacznik w preparacie. Loże oznaczone klipsami tytanowymi — po jednym na górnym, dolnym, przyśrodkowym i bocznym brzegu oraz na dnie (powięź) — do zaplanowania dodatkowej dawki radioterapii (boost) na loże.';
+  // nici orientacyjne: 1 — brzeg górny, 2 — przyśrodkowy, 3 — dolny; mammografia preparatu jako osobny kadr (uwaga autora z formularza, 2026-12-11)
+  var CLIP_CAP = 'Preparat oznaczony nićmi wg konwencji ośrodka — tu 1 nić: brzeg górny, 2 nici: brzeg przyśrodkowy, 3 nici: brzeg dolny — i wysłany z opisem; z nici patolog odtwarza położenie każdego marginesu. Loże oznaczone klipsami tytanowymi — po jednym na górnym, dolnym, przyśrodkowym i bocznym brzegu oraz na dnie (powięź) — do zaplanowania dodatkowej dawki radioterapii (boost) na loże.';
+  var MMG_CAP = 'Zorientowany preparat włożony do mammografu w sali operacyjnej. Na ekranie szary preparat, w jego części środkowej biały guz, a w centrum guza znacznik — sprężynka zatopiona w żelu, założona przy biopsji gruboigłowej';
+  var MMG_WIRE = ' — oraz drut z haczykiem usunięty razem z preparatem';
+  var MMG_END = '. Obraz potwierdza usunięcie guza i znacznika i pokazuje odległość guza od brzegów preparatu: gdy guz sięga blisko brzegu, od razu poszerza się wycięcie tej ściany loży, którą wskazują nici.';
   var CLIP_ONC = ' Po onkoplastyce gruczoł zostaje przemieszczony, więc bez klipsów loża nie da się odnaleźć.';
   var BCS_CLOSE = {
     'bcs-wle': ['Zamknięcie', 'Hemostaza. Gruczoł zbliżony szwami tylko przy większym ubytku (po odpreparowaniu od skóry i powięzi), by uniknąć wciągnięcia skóry; skóra zszyta warstwowo, szew śródskórny.'],
@@ -261,9 +266,10 @@
       fr('acc', 0, 1, 'br', 'Dostęp', BCS_ACC[op][0], BCS_ACC[op][1], 7),
       fr('loc', 1, 2, 'br', 'Lokalizacja guza', op === 'bcs-wle' ? 'Lokalizacja guza: drut i USG śródoperacyjne' : 'Lokalizacja guza', BCS_LOC[op], 5),
       fr('exc', 2, 3, op === 'bcs-wise' ? 'brL' : 'br', 'Wycięcie', BCS_EXC[op][0], BCS_EXC[op][1], 6),
-      fr('clip', 3, 4, 'spec', 'Orientacja i klipsy', 'Orientacja preparatu i klipsy w lożu', CLIP_CAP + (op === 'bcs-wle' ? '' : CLIP_ONC), 6),
-      fr('close', 4, 5, 'br', op === 'bcs-wle' ? 'Zamknięcie' : 'Remodelowanie', BCS_CLOSE[op][0], BCS_CLOSE[op][1], 7),
-      fr('post', 5, 5, 'brW', 'Po operacji', BCS_POST[op][0], BCS_POST[op][1])
+      fr('clip', 3, 4, 'spec', 'Orientacja i klipsy', 'Orientacja preparatu i klipsy w lożu', CLIP_CAP + (op === 'bcs-wle' ? '' : CLIP_ONC), 7),
+      fr('mmg', 4, 5, 'mmg', 'Mammografia preparatu', 'Mammografia śródoperacyjna preparatu', MMG_CAP + (op === 'bcs-wle' ? MMG_WIRE : '') + MMG_END, 8),
+      fr('close', 5, 6, 'br', op === 'bcs-wle' ? 'Zamknięcie' : 'Remodelowanie', BCS_CLOSE[op][0], BCS_CLOSE[op][1], 7),
+      fr('post', 6, 6, 'brW', 'Po operacji', BCS_POST[op][0], BCS_POST[op][1])
     ];
   }
 
@@ -354,7 +360,7 @@
   /* ---------- węzeł wartowniczy, TAD, limfadenektomia ---------- */
   var SLN_FR = [
     fr('acc', 0, 1, 'brW', 'Dostęp', 'Znaczniki i cięcie w pasze', '', 10,
-      [[0, 'Koloid znakowany technetem-99m wstrzyknięty podotoczkowo lub śródskórnie wokół otoczki (dzień przed operacją lub w jej dniu); po znieczuleniu — barwnik niebieski podotoczkowo i masaż piersi przez kilka minut. Splot podotoczkowy drenuje się do tych samych węzłów co guz (Klimberg i wsp. 1999).'],
+      [[0, 'Koloid znakowany technetem-99m wstrzyknięty śródskórnie lub podskórnie w skórę nad guzem — na godzinie, na której leży guz (tu ok. godz. 10), dzień przed operacją lub w jej dniu; po znieczuleniu w to samo miejsce barwnik niebieski i masaż piersi przez kilka minut. Naczynia chłonne skóry nad guzem prowadzą do tych samych węzłów co guz.'],
         [0.5, 'Sonda gamma przyłożona do skóry wskazuje miejsce największej aktywności w pasze. Cięcie ok. 3–4 cm poniżej linii owłosienia, między brzegami mięśni piersiowego większego i najszerszego grzbietu; powięź pachowa nacięta.']]),
     fr('lymph', 1, 2, 'ax', 'Naczynie chłonne', 'Niebieskie naczynie chłonne', 'W tkance tłuszczowej pachy odszukane niebiesko zabarwione naczynie chłonne — prowadzi do niebieskiego węzła wartowniczego, zwykle w dolnej części poziomu I, w pobliżu nerwu międzyżebrowo-ramiennego.', 5),
     fr('probe', 2, 3, 'ax', 'Sonda gamma', 'Sonda gamma: węzeł „gorący”', 'Sonda gamma kierowana w ranę wskazuje węzeł „gorący”. Węzłem wartowniczym jest każdy węzeł gorący, niebieski lub podejrzany w badaniu palpacyjnym.', 5),

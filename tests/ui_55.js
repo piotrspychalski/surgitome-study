@@ -32,16 +32,16 @@ function boot(lang){ const dom=new JSDOM(html,{runScripts:'outside-only',pretend
   const rh=A.PROCS.findIndex(p=>p.id==='rh'); w.__sgTest.open(rh,0,0); w.__sgTest.at(-0.5); await sleep(5);
   const accArt=by('a',B.COL.art), accVein=by('v',B.COL.vein); ok(accArt.length===4 && accVein.length===4,'Dostęp: naczynia '+accArt.length+'/'+accVein.length+' (oczekiwano 4/4 — bez naczyń poziomu 1)');
   // przekrój TAR: naczynia nabrzuszne w plastrze, siatka wspólnym materiałem
-  const tar=A.PROCS.findIndex(p=>p.id==='tar'); w.__sgTest.open(tar,0,0); w.__sgTest.at(0); await sleep(5);
+  const tar=A.PROCS.findIndex(p=>p.id==='tar'), viT=A.PROCS[tar].variants.findIndex(v=>v.id==='tar'); w.__sgTest.open(tar,viT,0); w.__sgTest.at(0); await sleep(5);
   ok(by('a',B.COL.art).length>=2 && by('v',B.COL.vein).length>=2,'TAR: brak naczyń nabrzusznych w przekroju');
-  const F=w.__sgTest.frames(), mi=F.findIndex(f=>f.k==='mesh'); w.__sgTest.open(tar,0,mi); S.playing=false; w.__sgTest.at(F[mi].m1); await sleep(5);
+  const F=w.__sgTest.frames(), mi=F.findIndex(f=>f.k==='mesh'); w.__sgTest.open(tar,viT,mi); S.playing=false; w.__sgTest.at(F[mi].m1); await sleep(5);
   const meshes=M=>{ const out=[]; M.group.traverse(o=>{ if(o.isMesh&&o.visible&&o.material&&o.material.emissiveMap&&o.material.map===o.material.emissiveMap&&o.material.opacity>0.95) out.push(o); }); return out; };
   ok(meshes(w.__sgTest.model()).length>=2,'TAR: siatka bez wspólnego materiału');
-  // Ramirez: perforatory przecięte przy płatach (etykieta)
-  const acs=A.PROCS.findIndex(p=>p.id==='acs'); w.__sgTest.open(acs,1,0); const FA=w.__sgTest.frames(), fl=FA.findIndex(f=>f.k==='flap'); w.__sgTest.open(acs,1,fl); S.playing=false; w.__sgTest.at(FA[fl].m1-0.05); await sleep(5);
+  // Ramirez: perforatory przecięte przy płatach (etykieta); karta „Rozdzielenie komponentów”, wariant 1 — Ramirez z siatką
+  const acs=tar; w.__sgTest.open(acs,1,0); const FA=w.__sgTest.frames(), fl=FA.findIndex(f=>f.k==='flap'); w.__sgTest.open(acs,1,fl); S.playing=false; w.__sgTest.at(FA[fl].m1-0.05); await sleep(5);
   ok(w.__sgTest.model().wall.labels.some(L=>/Perforatory/.test(L.el.textContent)&&L.alpha===1),'Ramirez: perforatory nie przecięte w kadrze płatów');
   // pachwina: siatka wspólnym materiałem (Lichtenstein, TAPP)
-  ['lich','tapp'].forEach(id=>{ const an=A.PROCS.findIndex(p=>p.id===id); w.__sgTest.open(an,0,0); const FG=w.__sgTest.frames(), gi=FG.findIndex(f=>f.k==='mesh'); w.__sgTest.open(an,0,gi); S.playing=false; w.__sgTest.at(FG[gi].m1); ok(meshes(w.__sgTest.model()).length>=1,id+': siatka bez wspólnego materiału'); });
+  ['lich','tapp'].forEach(id=>{ const an=A.PROCS.findIndex(p=>p.id==='lich'), vi=A.PROCS[an].variants.findIndex(v=>v.id===id); w.__sgTest.open(an,vi,0); const FG=w.__sgTest.frames(), gi=FG.findIndex(f=>f.k==='mesh'); w.__sgTest.open(an,vi,gi); S.playing=false; w.__sgTest.at(FG[gi].m1); ok(meshes(w.__sgTest.model()).length>=1,id+': siatka bez wspólnego materiału'); });
   console.log('model ściany: warstwy',B.LAYERS.length,'| naczynia',B.VESSELS.map(v=>v.id+'('+v.lod+')').join(','),'| Dostęp',accArt.length+accVein.length);
   console.log('errors',JSON.stringify(errs.concat(fails))); process.exit(0);
 })();

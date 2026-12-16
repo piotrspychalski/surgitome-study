@@ -5,6 +5,12 @@
      kolce biodrowe przednie górne, grzebienie biodrowe, więzadła pachwinowe, spojenie łonowe. Pod skórą mięśnie proste brzucha (kresa biała,
      smugi ścięgniste) i naczynia nabrzuszne dolne (od pachwiny skośnie do pochewki mięśnia prostego, w jego bocznej części) i górne.
      lift — uniesienie powłok przy odmie otrzewnowej (0–1). ACCESS — dostęp operacyjny dla zabiegu: cięcia i trokary (współrzędne x, y na skórze).
+     GAM (general augment model; decyzja autora 2026-12-12): to jest jeden wspólny model powłok dla wszystkich anatomii — ANAT.GAM (= ANAT.BODY).
+     Interfejs: kształt (W, D, z, at, nrm, Y0, Y1, lift), punkty orientacyjne (LM, MCL), warstwy (T, layer, depth, LAYERS, COL, VESSELS, PERF, NV),
+     mięśnie proste (rectLat, RECT_MED, RY, TEND), położenie w układzie modelu (xfOf(ACCESS[…]) → { s — skala, d — przesunięcie }). Haki kategorii
+     w ACCESS[…]: xf, skin(x, y) — uwypuklenie skóry, rect(y) — odsunięcie mięśni prostych, pose — schemat ułożenia, open / open2 / hyb / lap / rob —
+     cięcia, trokary, linia wydobycia, stomia, odma. Tułów (szyja, klatka, brzuch dookoła ciała): ANAT.GAM.trunk (03zt-tulow.js).
+     Rysowanie: tylko 12-powloki.js (gamWall, gamTrunk); test ui_74. Opis: docs/TECHNICAL.md, rozdział „GAM”.
      ===================================================================== */
   var BODY = (function () {
     var ZC = 0.3;
@@ -113,7 +119,10 @@
     var PERF = [[2.55, -1.9], [2.9, -3.7], [2.4, -7.2]];   // perforatory okołopępkowe (x, y) — przez mięsień prosty do skóry
     // nerwy międzyżebrowe i podżebrowy: poziom y przy brzegu bocznym mięśnia prostego; biegną między m. skośnym wewnętrznym a poprzecznym, wnikają do pochewki
     var NV = [[5.4, 'T7'], [2.6, 'T8'], [-1.4, 'T9'], [-5.5, 'T10'], [-8.4, 'T11'], [-11.0, 'T12']];
-    return { ZC: ZC, W: W, D: D, z: z, at: at, nrm: nrm, lift: lift, Y0: Y0, Y1: Y1, LM: LM, rectLat: rectLat, RECT_MED: RECT_MED, RY: [RY0, RY1], TEND: TEND, EPI_INF: EPI_INF, EPI_SUP: EPI_SUP, MCL: MCL,
+    // położenie GAM w układzie modelu zabiegu (ACCESS[…].xf: skala s, przesunięcie d; wątroba, pęcherzyk, nadnercza ×1,45, jelito cienkie ×1,2)
+    var XF0 = Object.freeze({ s: 1, d: Object.freeze([0, 0, 0]) });   // wspólny dla modeli bez przeniesienia — zamrożony, żeby nikt go nie nadpisał
+    function xfOf(X) { return (X && X.xf) || XF0; }
+    return { id: 'GAM', xfOf: xfOf, ZC: ZC, W: W, D: D, z: z, at: at, nrm: nrm, lift: lift, Y0: Y0, Y1: Y1, LM: LM, rectLat: rectLat, RECT_MED: RECT_MED, RY: [RY0, RY1], TEND: TEND, EPI_INF: EPI_INF, EPI_SUP: EPI_SUP, MCL: MCL,
       T: T, ARC: ARC, taMed: taMed, eoApo: eoApo, WL: WL, DF: DFo, layer: layer, depth: depth, LAYERS: LAYERS, COL: COL, VESSELS: VESSELS, PERF: PERF, NV: NV };
   })();
 
