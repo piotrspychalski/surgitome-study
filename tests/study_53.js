@@ -113,7 +113,7 @@ const COLON=['zakres','rh','sf','lh','sig','ira','ar','apr','hartmann','hrev','i
     allErrs.push(...m.errs);
   }
   // sesja z bieżącej wersji (v3, v1.2.0) wznawia się normalnie
-  { const b3=boot({k:TEST_CODE}); await sleep(500); b3.w.__sgStudy.state().phase='demo'; b3.w.__sgStudy.state().consent={at:'2026-12-11T10:00:00Z',info:'2026-12-16-1'}; b3.w.__sgStudy.save();
+  { const b3=boot({k:TEST_CODE}); await sleep(500); b3.w.__sgStudy.state().phase='demo'; b3.w.__sgStudy.state().consent={at:'2026-12-11T10:00:00Z',info:'2026-12-24-1'}; b3.w.__sgStudy.save();
     const snap=b3.w.localStorage.getItem('surgitome-study:'+TEST_CODE);
     const r3=boot({store:{['surgitome-study:'+TEST_CODE]:snap,'surgitome-study-last':TEST_CODE}}); await sleep(600);
     ok(r3.w.__sgStudy.state().phase==='demo'&&r3.w.__sgStudy.state().consent&&!r3.w.localStorage.getItem('surgitome-study:'+TEST_CODE+':v1.2.0'),'sesja v3: nie wznowiła się');

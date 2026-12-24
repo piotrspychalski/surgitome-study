@@ -1,6 +1,6 @@
 // SURGITOME-STUDY — (c) 2026 Piotr Spychalski, MD, PhD, Medical University of Gdańsk · piotr.spychalski@gumed.edu.pl · ORCID 0000-0001-7111-4660 · MIT License
 // Wspólne uruchamianie wersji badawczej w jsdom: strona z dodatkowym kodem testowym TEST23 (jego skrót dopisany tylko w teście),
-// WebCrypto i TextEncoder z Node, atrapa fetch (nic nie wychodzi do Web3Forms), przechwytywanie błędów i console.error.
+// WebCrypto i TextEncoder z Node, atrapa fetch (nic nie wychodzi na serwer), przechwytywanie błędów i console.error.
 const {JSDOM}=require('jsdom'); const fs=require('fs'), path=require('path'), crypto=require('crypto'), util=require('util');
 const TEST_CODE='TEST23';
 function studyHtml(){
@@ -32,8 +32,8 @@ function boot(o){
   w.TextEncoder=util.TextEncoder;
   w.fetch=(u,opt)=>{ fetches.push({url:u,opt,body:JSON.parse(opt.body)});
     if(o.fetch==='net') return Promise.reject(new Error('Failed to fetch'));
-    if(o.fetch==='fail') return Promise.resolve({ok:false,json:()=>Promise.resolve({success:false,message:'Limit exceeded'})});
-    return Promise.resolve({ok:true,json:()=>Promise.resolve({success:true})}); };
+    if(o.fetch==='fail') return Promise.resolve({ok:false,status:429,json:()=>Promise.resolve({blad:'za_duzo'})});
+    return Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true})}); };
   w.URL.createObjectURL=()=>'blob:x'; w.URL.revokeObjectURL=()=>{};
   w.THREE=T; w.eval(orbit);
   w.addEventListener('error',e=>errs.push(e.message||String(e.error)));

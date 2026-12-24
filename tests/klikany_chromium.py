@@ -17,15 +17,15 @@ def test_html():
 HTML_T = test_html()
 HTML = HTML_T + '?k=TEST23'
 # scenariusze atlasu: sesja ankiety od razu w fazie atlasu (bez ekranów ankiety i samouczka)
-ATLAS_STATE = json.dumps({'v': 3, 'base': 'v1.2.0', 'code': 'TEST23', 'access': 'invited', 'lang': 'pl', 'phase': 'atlas', 'sel': None, 'consent': {'at': '2026-12-11T00:00:00Z', 'info': '2026-12-16-1'}, 'started': '2026-12-11T00:00:00Z',
+ATLAS_STATE = json.dumps({'v': 3, 'base': 'v1.2.0', 'code': 'TEST23', 'access': 'invited', 'lang': 'pl', 'phase': 'atlas', 'sel': None, 'consent': {'at': '2026-12-11T00:00:00Z', 'info': '2026-12-24-1'}, 'started': '2026-12-11T00:00:00Z',
     'demo': {}, 'items': {}, 'cur': 'esoph', 'activeMs': 0, 'sus': [None] * 10, 'use': {}, 'open': {'missing': '', 'incorrect': ''}, 'finishedEarly': False, 'tourDone': True, 'submissions': []})
 SENT = []
-def web3forms(r):
-    # wysyłka ankiety nigdy nie wychodzi do Web3Forms: odpowiedź udawana (FAIL=1 — błąd serwisu)
+def serwer(r):
+    # wysyłka ankiety nigdy nie wychodzi na serwer: odpowiedź udawana (FAIL=1 — błąd serwisu)
     try: SENT.append(json.loads(r.request.post_data or '{}'))
     except Exception: SENT.append({})
-    if os.environ.get('FAIL') == '1': return r.fulfill(status=429, content_type='application/json', body='{"success":false,"message":"Too many requests"}')
-    return r.fulfill(status=200, content_type='application/json', body='{"success":true,"message":"Email sent successfully!"}')
+    if os.environ.get('FAIL') == '1': return r.fulfill(status=429, content_type='application/json', body='{"blad":"za_duzo"}')
+    return r.fulfill(status=200, content_type='application/json', body='{"ok":true}')
 LIB = {'three.min.js': os.path.join(HERE, '..', 'node_modules', 'three', 'build', 'three.min.js'), 'OrbitControls.js': os.path.join(HERE, '..', 'node_modules', 'three', 'examples', 'js', 'controls', 'OrbitControls.js')}
 log = []
 def route(r):
@@ -33,7 +33,7 @@ def route(r):
     for k, p in LIB.items():
         if u.endswith(k): return r.fulfill(path=p, content_type='application/javascript')
     if 'fonts.g' in u: return r.abort()
-    if 'api.web3forms.com' in u: return web3forms(r)
+    if 'kursy-dostep.workers.dev' in u: return serwer(r)
     if 'gc.zgo.at' in u or 'goatcounter' in u: return r.abort()
     return r.continue_()
 def page_for(b, mobile, size=None, preview=False):
