@@ -4,8 +4,8 @@
 # Wejście: folder (przeszukiwany rekurencyjnie) albo pojedyncze pliki:
 #  - .csv — eksport zgłoszeń z panelu Web3Forms (kolumna „Data” = JSON odpowiedzi; inne zgłoszenia, np. „Zgłoś uwagę”, są pomijane),
 #  - .json — pobrane z ankiety („Pobierz odpowiedzi”) lub zapisane payloady,
-#  - .eml (pojedyncze maile z Web3Forms) i .mbox (eksport skrzynki, np. Google Takeout) — z maila brany jest tylko JSON z pola „data”
-#    (adres IP ze stopki Web3Forms jest pomijany).
+#  - .eml (pojedyncze maile: od 12.2026 z serwera House of EBM, kursy@houseofebm.com; wcześniej z Web3Forms) i .mbox (eksport skrzynki, np. Google Takeout) — z maila brany jest tylko JSON z pola „data”
+#    (adres IP ze stopki dawnych maili Web3Forms jest pomijany).
 # Każdy kod liczy się raz: ostatnie zgłoszenie (pole submitted) wygrywa. Kody sprawdzane ze skrótami w src/app/12-badanie-kody.js
 # (zgłoszenia z kodem spoza listy, np. testowe, są wykluczane); opcjonalnie codes.csv — liczba zaproszonych (kody z wpisaną osobą).
 # Obsługuje schemat 1 (pierwsza wersja: wszyscy oceniali 31 pozycji, status specjalista/rezydent), 2 (wybór pozycji, role uczestników)

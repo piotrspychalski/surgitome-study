@@ -105,12 +105,12 @@ async function answerFinal(b){
   ok(/14 missing/.test(r.$('stSendBox').textContent)&&r.D.querySelectorAll('.stmiss').length===14&&r.fetches.length===0,'walidacja pytań końcowych: '+r.$('stSendBox').textContent);
   await answerFinal(r);
   ok(r.D.querySelectorAll('.stmiss').length===0,'zaznaczenie braków nie znika');
-  // 12. wysłanie: jedno żądanie do Web3Forms, temat z kodem, kompletny payload bez danych osobowych
+  // 12. wysłanie: jedno żądanie do serwera, kod, kompletny payload bez danych osobowych
   r.$('stSubmit').click(); await sleep(300);
-  ok(r.fetches.length===1&&r.fetches[0].url==='https://api.web3forms.com/submit','żądań: '+r.fetches.length);
+  ok(r.fetches.length===1&&r.fetches[0].url==='https://kursy-dostep.kursy-dostep.workers.dev/api/ankieta','żądań: '+r.fetches.length);
   const body=r.fetches[0].body, p=JSON.parse(body.data);
-  ok(body.subject==='SURGITOME-STUDY '+TEST_CODE&&body.access_key&&body.from_name==='SURGITOME-STUDY','temat / klucz: '+body.subject);
-  ok(body['SUS 1–10']==='5 1 5 1 5 1 5 1 5 1'&&body['Rola']==='resident'&&body['SUS']===100,'pola czytelne: '+body['SUS 1–10']+' | '+body['Rola']);
+  ok(body.kod===TEST_CODE&&body.pola['Kod']===TEST_CODE&&!('access_key' in body)&&body.data.startsWith('{"study":"SURGITOME-STUDY"')&&!/[\r\n]/.test(body.data),'kod / postać danych: '+body.kod);
+  ok(body.pola['SUS 1–10']==='5 1 5 1 5 1 5 1 5 1'&&body.pola['Rola']==='resident'&&body.pola['SUS']===100,'pola czytelne: '+JSON.stringify(body.pola));
   const need=['study','schema','code','version','lang','device','consent','started','submitted','submission','activeMs','demographics','selected','rated','total','finishedEarly','items','sus','susScore','susLang','susHelp','usefulness','open'];
   ok(need.every(k=>k in p),'brak pól: '+need.filter(k=>!(k in p)));
   ok(p.study==='SURGITOME-STUDY'&&p.schema===3&&p.selected.length===42&&p.code===TEST_CODE&&p.lang==='en'&&p.version.base==='v1.2.0'&&/^[0-9a-f]{40}/.test(p.version.sha),'nagłówek payloadu: '+JSON.stringify(p.version));
@@ -122,7 +122,7 @@ async function answerFinal(b){
   ok(p.rated===2&&p.total===42&&p.finishedEarly===true,'liczba ocenionych');
   ok(JSON.stringify(p.sus)==='[5,1,5,1,5,1,5,1,5,1]'&&p.susScore===100&&p.susLang==='en'&&p.susHelp===null,'SUS: '+p.sus+' → '+p.susScore);
   ok(p.usefulness.teaching===2&&p.usefulness.recommend===5&&Object.keys(p.usefulness).length===4&&p.usefulnessSet==='surgeon'&&p.ratingMeasure==='accuracy'&&p.open.missing==='Stoma reversal','przydatność / pytania otwarte / miara: '+p.usefulnessSet+' '+p.ratingMeasure);
-  ok(Date.parse(p.started)<=Date.parse(p.submitted)&&p.consent.info==='2026-12-16-1'&&p.submission===1,'czasy / wersja informacji');
+  ok(Date.parse(p.started)<=Date.parse(p.submitted)&&p.consent.info==='2026-12-24-1'&&p.submission===1,'czasy / wersja informacji');
   ok(!/@|"ip"|"email"|"name"/i.test(body.data),'dane osobowe w payloadzie');
   ok(h2(r)==='Thank you!','po wysłaniu: '+h2(r));
   // 13. ponowne wysłanie: powrót do atlasu, zmiana oceny, drugie zgłoszenie z numerem 2
@@ -138,7 +138,7 @@ async function answerFinal(b){
     const f=boot({store:s2.store,session:s2.session,fetch:mode,langs:['en-US']}); await sleep(700);
     f.$('stSubmit').click(); await sleep(300);
     const txt=f.$('stSendBox').textContent;
-    ok(/could not be sent/.test(txt)&&(mode!=='fail'||/Limit exceeded/.test(txt))&&/SURGITOME-STUDY TEST23/.test(txt)&&f.$('stDownload'),'błąd wysyłki ('+mode+'): '+txt);
+    ok(/could not be sent/.test(txt)&&(mode!=='fail'||/429/.test(txt))&&/SURGITOME-STUDY TEST23/.test(txt)&&f.$('stDownload'),'błąd wysyłki ('+mode+'): '+txt);
     let dl=null; f.w.HTMLAnchorElement.prototype.click=function(){ dl=this.download; }; f.$('stDownload').click();
     ok(dl&&/^SURGITOME-STUDY-TEST23-.*\.json$/.test(dl),'pobranie JSON ('+mode+'): '+dl);
     ok(f.w.__sgStudy.state().phase==='final'&&h2(f)==='Final questions','po błędzie zmiana ekranu');

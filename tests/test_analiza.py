@@ -82,6 +82,14 @@ def web3forms_mail(p, html_only=False):
     return m
 
 
+def serwer_mail(p):
+    """Mail z serwera House of EBM (kursy/worker, /api/ankieta): sam tekst „pole : wartość”, na końcu „data : <JSON w jednym wierszu>”."""
+    m = email.message.EmailMessage(policy=email.policy.SMTP)
+    m['Subject'] = 'SURGITOME-STUDY ' + p['code']; m['From'] = 'House of EBM <kursy@houseofebm.com>'; m['To'] = 'info@houseofebm.com'; m['Date'] = 'Mon, 04 Jan 2027 12:00:00 +0000'
+    m.set_content('Kod : %s\nOcenione pozycje : %d / 31\nSUS : \ndata : %s' % (p['code'], p['rated'], json.dumps(p, ensure_ascii=False, separators=(',', ':'))), cte='quoted-printable')
+    return m
+
+
 def web3forms_csv(payloads):
     """Eksport z panelu Web3Forms: kolumna „Data” = JSON odpowiedzi; zgłoszenie „Zgłoś uwagę” — JSON wszystkich pól (do pominięcia)."""
     buf = io.StringIO(); w = csv.writer(buf)
@@ -91,6 +99,15 @@ def web3forms_csv(payloads):
                     'SURGITOME-STUDY ' + p['code'], p['susScore'], '', 'aaaaaaa'])
     w.writerow(['2026-09-30T12:56:04.000Z', 'https://piotrspychalski.github.io/surgitome/', json.dumps({'subject': 'SURGITOME — uwaga', 'Uwaga': 'test2'}), '', '', 'SURGITOME — uwaga', '', 'test2', ''])
     return '﻿' + buf.getvalue()
+
+
+class TestMailSerwera(unittest.TestCase):
+    def test_nowy_i_stary_mail_daja_to_samo(self):
+        p = payload('AAAAAA', '2027-01-04T10:00:00.000Z', {'esoph': 4}, {'role': 'surgeon', 'field': 'hpb'}, [5, 1] * 5, comment='ąę "cudzysłów" \\ \n wiersz \u2028 😀 </b> &amp; data : {x} ' + 'długi komentarz ' * 200)
+        with tempfile.TemporaryDirectory() as d:
+            for n, m in (('nowy', serwer_mail(p)), ('stary', web3forms_mail(p)), ('stary_html', web3forms_mail(p, html_only=True))):
+                f = os.path.join(d, n + '.eml'); write(f, bytes(m), 'wb')
+                self.assertEqual([x[0] for x in AN.load_file(f)], [p], n)
 
 
 class TestAnaliza(unittest.TestCase):
@@ -262,7 +279,7 @@ class TestWersje(unittest.TestCase):
                       'na': False, 'comment': '', 'ms': 30000 if i in ratings else 0, 'variants': 5, 'variantsSeen': 5 if i in ratings else 0,
                       'ratedAt': sub if i in ratings else None} for n, i in enumerate(ids, 1)]
             return {'study': 'SURGITOME-STUDY', 'schema': 3, 'code': code, 'access': 'invited', 'version': {'base': 'v1.2.0', 'sha': 'b' * 40}, 'lang': 'pl',
-                    'consent': {'at': sub, 'info': '2026-12-16-1'}, 'started': sub, 'submitted': sub, 'submission': 1, 'activeMs': 900000,
+                    'consent': {'at': sub, 'info': '2026-12-24-1'}, 'started': sub, 'submitted': sub, 'submission': 1, 'activeMs': 900000,
                     'demographics': {'role': 'surgeon', 'field': 'hpb', 'yearsSinceSpec': '10-19', 'resectionsPerYear': '50-99', 'country': 'PL', 'usedBefore': True},
                     'selected': sel, 'rated': len(ratings), 'total': len(sel), 'finishedEarly': False, 'items': items, 'ratingMeasure': 'accuracy',
                     'sus': [4, 2] * 5, 'susScore': 75.0, 'susLang': 'en', 'usefulnessSet': 'surgeon', 'usefulness': {'teaching': 5, 'patients': 5, 'imaging': 4, 'recommend': 5},

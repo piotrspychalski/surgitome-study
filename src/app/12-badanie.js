@@ -2,11 +2,11 @@
      Wejście tylko z ?k=KOD (6 znaków, bez 0/O/1/I); w stronie są wyłącznie skróty kodów (12-badanie-kody.js, PBKDF2-HMAC-SHA-256).
      Kod jest od razu usuwany z paska adresu (GoatCounter i nagłówek Referer nie widzą go), a pamiętany w sessionStorage/localStorage.
      Przebieg: informacja + zgoda → metryczka → instrukcja → atlas z panelem oceny (42 pozycje, skala 1–4 lub „poza moją dziedziną”,
-     komentarz, czas na pozycji, obejrzane warianty) → SUS, przydatność, pytania otwarte → wysłanie JSON przez Web3Forms (pole data).
+     komentarz, czas na pozycji, obejrzane warianty) → SUS, przydatność, pytania otwarte → wysłanie JSON przez serwer House of EBM (repo kursy, worker/, trasa /api/ankieta; pole data).
      Stan zapisywany na bieżąco w localStorage pod kluczem zależnym od kodu; ponowne wysłanie dozwolone (w analizie liczy się ostatnie).
      Zaczepienia w kodzie atlasu: studyTab (zakładki, menu telefonu), studyLang (setLang), studyKeys (klawisze), studyStart (13-start). */
-  var STUDY_SHA = '__STUDY_SHA__', STUDY_BASE = 'v1.2.0', STUDY_INFO_VER = '2026-12-16-1';
-  var ST_URL = 'https://api.web3forms.com/submit', ST_KEY = 'fe2f2a94-ba69-47b4-8c24-65c63ec31d85', ST_MAIL = 'piotr.spychalski@gumed.edu.pl';
+  var STUDY_SHA = '__STUDY_SHA__', STUDY_BASE = 'v1.2.0', STUDY_INFO_VER = '2026-12-24-1';
+  var ST_URL = 'https://kursy-dostep.kursy-dostep.workers.dev/api/ankieta', ST_MAIL = 'piotr.spychalski@gumed.edu.pl';
   var ST_ALPHA = /^[A-HJ-NP-Z2-9]{6}$/, ST_EMAILCODE = /^E-[0-9a-f]{12}$/, ST_IDLE = 180000;
   // pozycje do oceny (B4): 40 zabiegów + 2 moduły treści — wszystkie karty atlasu poza kategorią „Badania”; kolejność jak w nawigacji
   // (kategoria → podgrupa → karta; tak samo ustawia ANAT.PROCS src/core/99-badanie.js).
@@ -63,7 +63,7 @@
       infoAimH: 'Purpose', infoAim: 'We are asking surgeons to assess whether the schematic 3D models in SURGITOME represent postoperative anatomy accurately, and all participants — surgeons, other physicians, medical students, other healthcare professionals and patients — how usable and useful the application is. The results will be used to correct the atlas and will be published in aggregate form.',
       infoWhatH: 'What you will do', infoWhat: 'After a few questions about you, you will choose which of the 42 items (40 operations and 2 teaching modules) you want to assess — only those will be shown — and rate each of them on a 4-point scale, with an optional comment. At the end there is a short usability questionnaire (System Usability Scale) and a few questions about usefulness. Rating all 45 items takes about 30–40 minutes, fewer items take less. Your answers are saved automatically in this browser, so you can stop and continue later on the same device.',
       infoVolH: 'Voluntary participation', infoVol: 'Participation is voluntary and unpaid. You may skip items outside your expertise and stop at any time without giving a reason; answers you have not submitted are not sent.',
-      infoDataH: 'Data protection', infoData: 'We do not ask for your name, e-mail address or any other personal data. Your answers are linked only to the code in your invitation link or — if you take part without an invitation — to a pseudonymous code that your browser computes from your e-mail address (one-way hash; the address itself is neither sent nor stored, but anyone who knows it could compute the same code, so the data are pseudonymised rather than anonymous; it also lets us find and delete your answers if you ask us to). They are sent to the investigator’s mailbox via the Web3Forms service, whose notification also shows the sender’s IP address; IP addresses are not entered into the study dataset. Results are reported only in aggregate; free-text comments may be quoted without any identifying information. Please do not write anything about your own health or about identifiable patients in the comments.',
+      infoDataH: 'Data protection', infoData: 'We do not ask for your name, e-mail address or any other personal data. Your answers are linked only to the code in your invitation link or — if you take part without an invitation — to a pseudonymous code that your browser computes from your e-mail address (one-way hash; the address itself is neither sent nor stored, but anyone who knows it could compute the same code, so the data are pseudonymised rather than anonymous; it also lets us find and delete your answers if you ask us to). They are sent to the investigator’s mailbox via the House of EBM server, run by the investigator (hosted by Cloudflare; the e-mail is sent by Resend). The message does not contain your IP address; the server keeps only a one-way hash of it for one hour, to prevent abuse. IP addresses are not entered into the study dataset. Results are reported only in aggregate; free-text comments may be quoted without any identifying information. Please do not write anything about your own health or about identifiable patients in the comments.',
       infoWhoH: 'Investigator', infoWho: 'Piotr Spychalski, MD, PhD — Department of Oncological, Transplant and General Surgery, Medical University of Gdańsk, Poland.',
       consent: 'I have read the information above and I agree to take part in this study.', start: 'Start',
       demoH: 'About you', choose: 'Choose…', other: 'Other', specify: 'Please specify', yes: 'Yes', no: 'No', back: 'Back', next: 'Continue',
@@ -142,7 +142,7 @@
       infoAimH: 'Cel', infoAim: 'Prosimy chirurgów o ocenę, czy schematyczne modele 3D w SURGITOME trafnie przedstawiają anatomię pooperacyjną, a wszystkich uczestników — chirurgów, lekarzy innych specjalności, studentów medycyny, innych profesjonalistów medycznych i pacjentów — o ocenę użyteczności i przydatności aplikacji. Wyniki posłużą do poprawienia atlasu i zostaną opublikowane w formie zbiorczej.',
       infoWhatH: 'Przebieg', infoWhat: 'Po kilku pytaniach o Ciebie wybierzesz, które z 42 pozycji (40 operacji i 2 moduły dydaktyczne) chcesz ocenić — tylko te zostaną pokazane — i ocenisz każdą w skali 4-stopniowej, z możliwością komentarza. Na końcu jest krótki kwestionariusz użyteczności (System Usability Scale) i kilka pytań o przydatność. Ocena wszystkich 45 pozycji zajmuje ok. 30–40 minut, mniejszej liczby — mniej. Odpowiedzi zapisują się automatycznie w tej przeglądarce, więc możesz przerwać i dokończyć później na tym samym urządzeniu.',
       infoVolH: 'Dobrowolność', infoVol: 'Udział jest dobrowolny i nieodpłatny. Możesz pominąć pozycje spoza swojej dziedziny i przerwać w dowolnym momencie bez podawania przyczyny; niewysłane odpowiedzi nie są przekazywane.',
-      infoDataH: 'Ochrona danych', infoData: 'Nie prosimy o imię i nazwisko, adres e-mail ani inne dane osobowe. Odpowiedzi są powiązane wyłącznie z kodem z linku w zaproszeniu albo — przy udziale bez zaproszenia — z pseudonimowym kodem, który przeglądarka wylicza z Twojego adresu e-mail (skrót jednokierunkowy; sam adres nie jest wysyłany ani zapisywany, ale znając go, można wyliczyć ten sam kod, więc dane są pseudonimizowane, a nie anonimowe; pozwala to też odnaleźć i usunąć Twoje odpowiedzi na Twoją prośbę). Trafiają do skrzynki badacza przez serwis Web3Forms, którego powiadomienie pokazuje też adres IP nadawcy; adresy IP nie są wprowadzane do danych badania. Wyniki są przedstawiane wyłącznie zbiorczo; odpowiedzi opisowe mogą być cytowane bez informacji identyfikujących. Prosimy nie wpisywać w komentarzach informacji o własnym zdrowiu ani o możliwych do zidentyfikowania pacjentach.',
+      infoDataH: 'Ochrona danych', infoData: 'Nie prosimy o imię i nazwisko, adres e-mail ani inne dane osobowe. Odpowiedzi są powiązane wyłącznie z kodem z linku w zaproszeniu albo — przy udziale bez zaproszenia — z pseudonimowym kodem, który przeglądarka wylicza z Twojego adresu e-mail (skrót jednokierunkowy; sam adres nie jest wysyłany ani zapisywany, ale znając go, można wyliczyć ten sam kod, więc dane są pseudonimizowane, a nie anonimowe; pozwala to też odnaleźć i usunąć Twoje odpowiedzi na Twoją prośbę). Trafiają do skrzynki badacza przez serwer House of EBM prowadzony przez badacza (działa w usłudze Cloudflare, e-mail wysyła Resend). Wiadomość nie zawiera Twojego adresu IP; serwer przechowuje tylko jego jednokierunkowy skrót, przez godzinę, żeby zapobiec nadużyciom. Adresy IP nie są wprowadzane do danych badania. Wyniki są przedstawiane wyłącznie zbiorczo; odpowiedzi opisowe mogą być cytowane bez informacji identyfikujących. Prosimy nie wpisywać w komentarzach informacji o własnym zdrowiu ani o możliwych do zidentyfikowania pacjentach.',
       infoWhoH: 'Badacz', infoWho: 'dr n. med. Piotr Spychalski — Klinika Chirurgii Onkologicznej, Transplantacyjnej i Ogólnej, Gdański Uniwersytet Medyczny.',
       consent: 'Przeczytałem(-am) powyższą informację i zgadzam się na udział w badaniu.', start: 'Rozpocznij',
       demoH: 'Informacje o Tobie', choose: 'Wybierz…', other: 'Inna', specify: 'Jaka?', yes: 'Tak', no: 'Nie', back: 'Wstecz', next: 'Dalej',
@@ -632,12 +632,13 @@
     } catch (e) {}
     return name;
   }
+  // JSON w jednym wierszu także dla narzędzi, które dzielą tekst na U+2028/U+2029 (np. wklejone z Worda): te znaki jako \\u2028, bez zmiany treści
+  function stJson(p) { return JSON.stringify(p).replace(/[\u2028\u2029]/g, function (c) { return '\\u' + c.charCodeAt(0).toString(16); }); }
   function stSend(btn, box) {
     var p = stPayload();
-    var data = { access_key: ST_KEY, subject: 'SURGITOME-STUDY ' + ST.code, from_name: 'SURGITOME-STUDY', botcheck: false,
-      // pola czytelne w mailu i w eksporcie CSV z Web3Forms (pełne dane — JSON w polu data)
-      'Kod': ST.code, 'Dostęp': ST.access === 'open' ? 'otwarty (e-mail)' : 'zaproszenie', 'Rola': (ST.demo && ST.demo.role) || '', 'Ocenione pozycje': p.rated + ' / ' + p.total, 'SUS': p.susScore,
-      'SUS 1–10': ST.sus.map(function (x) { return x == null ? '-' : x; }).join(' '), 'Wersja': String(STUDY_SHA).slice(0, 7), data: JSON.stringify(p) };
+    // temat e-maila („SURGITOME-STUDY <kod>”) ustala serwer; pola czytelne w mailu, pełne dane — JSON w polu data (serwer przekazuje go bez zmian)
+    var data = { kod: ST.code, data: stJson(p), pola: { 'Kod': ST.code, 'Dostęp': ST.access === 'open' ? 'otwarty (e-mail)' : 'zaproszenie', 'Rola': (ST.demo && ST.demo.role) || '', 'Ocenione pozycje': p.rated + ' / ' + p.total, 'SUS': p.susScore,
+      'SUS 1–10': ST.sus.map(function (x) { return x == null ? '-' : x; }).join(' '), 'Wersja': String(STUDY_SHA).slice(0, 7) } };
     btn.disabled = true; box.className = 'stsend'; box.innerHTML = ''; box.appendChild(E('p', 'fbstatus', T('sending')));
     var fail = function (m) {
       btn.disabled = false; stSendState = { ok: false, payload: p };
@@ -648,11 +649,11 @@
     };
     try {
       fetch(ST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
         .then(function (res) {
-          if (res.ok && res.j && res.j.success === true) {
+          if (res.ok && res.j && res.j.ok === true) {
             ST.submissions.push({ at: p.submitted, rated: p.rated }); stSendState = { ok: true, payload: p }; stPhase('thanks');
-          } else fail(res.j && res.j.message);
+          } else fail(res.status || 'error');
         }, function (e) { fail(e && e.message); });
     } catch (err) { fail(err && err.message); }
   }
