@@ -212,6 +212,10 @@ button,select,input{ font:inherit; color:inherit; }
 #insetCv{ display:block; width:100%; height:100%; }
 
 #err{ position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; font-size:16px; background:var(--scene); }
+#err h2{ margin:0 0 10px; font-size:20px; line-height:1.3; } #err p{ margin:0 auto 10px; max-width:52ch; line-height:1.5; }
+/* bez WebGL albo bez biblioteki 3D (fail() w 01-slownik-pomocnicze.js) */
+.bez3d #app{ display:flex !important; flex-direction:column; } .bez3d #main{ display:block !important; flex:1; min-height:0; } .bez3d #viewport{ height:100%; }
+.bez3d #app > :not(.bar):not(#main), .bez3d #main > :not(#viewport), .bez3d #viewport > :not(#err), .bez3d .qbox, .bez3d .actions, .bez3d #mMenuBtn, .bez3d #stOv{ display:none !important; }   /* STUDY: #stOv zasłaniałby komunikat */
 #err[hidden], #toast[hidden], #hud[hidden], #inset[hidden], #vignette[hidden], #hudEnd[hidden]{ display:none; }
 #toast{ position:absolute; left:50%; top:16px; transform:translateX(-50%); background:var(--surface); border:1px solid var(--line); padding:8px 14px; border-radius:10px; box-shadow:var(--shadow); font-size:14px; max-width:90%; }
 

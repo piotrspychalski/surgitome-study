@@ -22,5 +22,17 @@ function boot(langs, stored){ const dom=new JSDOM(html,{runScripts:'outside-only
     ok(want==='pl'?btn==='Dalej':btn==='Next','przycisk Dalej w '+want+': '+btn);
     console.log(langs.join(','),'| zapis:',stored,'→',got,'|',btn);
   }
+  // bez WebGL aplikacja się nie uruchamia, ale komunikat jest w języku przeglądarki, a PL/EN z paska działa
+  const dobry=T.WebGLRenderer; T.WebGLRenderer=function(){ throw new Error('WebGL'); };
+  for(const [lang,want,txt] of [['it-IT','en','This browser cannot'],['pl-PL','pl','Ta przeglądarka nie']]){
+    const D=boot([lang],null).document, e=D.getElementById('err');
+    ok(!e.hidden&&e.textContent.startsWith(txt)&&D.documentElement.lang===want&&D.documentElement.classList.contains('bez3d'),'brak WebGL, '+lang+': '+e.textContent);
+    ok(/\.bez3d #stOv\{ display:none !important/.test(html),'brak WebGL: ekran ankiety nie zasłania komunikatu');
+    ok(/Chrome, Edge, Firefox/.test(e.textContent),'brak WebGL: zalecane przeglądarki');
+    const inny=want==='en'?'pl':'en'; D.dispatchEvent(new D.defaultView.CustomEvent('pasek:jezyk',{detail:inny,cancelable:true}));
+    ok(D.documentElement.lang===inny&&!e.textContent.startsWith(txt),'brak WebGL: przełącznik PL/EN');
+  }
+  let proby=0; T.WebGLRenderer=function(o){ if(++proby===1) throw new Error('antialias'); return dobry(o); };
+  const w2=boot(['it-IT'],null); await sleep(250); ok(proby>=2&&w2.document.getElementById('err').hidden,'druga próba WebGL bez wygładzania'); T.WebGLRenderer=dobry;
   console.log('errors',JSON.stringify(errs.concat(fails))); process.exit(0);
 })();
