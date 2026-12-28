@@ -10,7 +10,20 @@
   /* ---------- renderer ---------- */
   var renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true }); }
-  catch (e) { fail('Ta przeglądarka nie obsługuje WebGL — model 3D nie może się wyświetlić.'); return; }
+  catch (e1) {
+    try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, preserveDrawingBuffer: true }); }   // słabsza karta: druga próba bez wygładzania
+    catch (e2) {
+      var brave = !!navigator.brave;   // Brave: osłony (Shields) mogą blokować WebGL
+      fail(['Ta przeglądarka nie wyświetla modelu 3D',
+        'Otwórz ten sam link w aktualnej wersji Chrome, Edge, Firefox albo Safari.',
+        brave ? 'Używasz Brave. Możesz też wyłączyć osłony (Shields) dla tej strony: ikona lwa przy pasku adresu. Potem odśwież stronę.'
+          : 'Jeśli już używasz jednej z nich, włącz w jej ustawieniach akcelerację sprzętową (grafiki) i uruchom ją ponownie.'],
+      ['This browser cannot show the 3D model',
+        'Please open the same link in an up-to-date version of Chrome, Edge, Firefox or Safari.',
+        brave ? 'You are using Brave. You can also turn off Shields for this site: the lion icon next to the address bar. Then reload the page.'
+          : 'If you already use one of these, turn on hardware (graphics) acceleration in its settings and restart it.']); return;
+    }
+  }
   var mobMQ = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
   var MOBILE = mobMQ.matches;
   root.classList.toggle('mobile', MOBILE);
